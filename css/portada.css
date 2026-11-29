@@ -4,41 +4,44 @@
    ========================================================================== */
 
 :root {
-    /* Paleta editorial cálida (HSL curada) */
-    --paper: #F5F1E9;
-    --paper-soft: #FAF7F2;
-    --surface: #FFFDF9;
-    --surface-tint: #ECE5D8;
-    --surface-hover: #F2ECE0;
+    /* Paleta académica universitaria (Azul Oxford UniOvi · Marfil Editorial · Oro Latón · Granate Humanidades · Verde Pinar) */
+    --paper: #F7F5F0;
+    --paper-soft: #FCFBF8;
+    --surface: #FFFFFF;
+    --surface-tint: #EAEFF4;
+    --surface-hover: #F0F3F7;
 
-    --ink-950: #161412;
-    --ink-900: #1E1B18;
-    --ink-800: #2C2723;
-    --ink-700: #413B35;
-    --ink-600: #5B534B;
-    --ink-500: #766D64;
-    --ink-400: #998F85;
+    --ink-950: #122338;
+    --ink-900: #192E48;
+    --ink-800: #243D5C;
+    --ink-700: #39506B;
+    --ink-600: #4F6278;
+    --ink-500: #6B7D91;
+    --ink-400: #8D9CAE;
 
-    --brass: #B78A3E;
-    --brass-bright: #D6AF66;
-    --brass-dark: #8F6828;
-    --brass-soft: rgba(183, 138, 62, 0.13);
-    --brass-border: rgba(183, 138, 62, 0.34);
+    --academic-blue: #1D4E7A;
+    --academic-blue-soft: rgba(29, 78, 122, 0.11);
 
-    --sage: #256B52;
+    --brass: #B88533;
+    --brass-bright: #E2B45C;
+    --brass-dark: #94661F;
+    --brass-soft: rgba(184, 133, 51, 0.14);
+    --brass-border: rgba(184, 133, 51, 0.38);
+
+    --sage: #1E6B52;
     --sage-bright: #34D399;
-    --sage-soft: #E5F3ED;
+    --sage-soft: #E5F4EE;
 
-    --terracotta: #B6543E;
-    --terracotta-soft: rgba(182, 84, 62, 0.11);
+    --terracotta: #9E3B33;
+    --terracotta-soft: rgba(158, 59, 51, 0.11);
 
     --amber: #D97706;
     --rose: #E11D48;
 
-    --line: rgba(26, 23, 20, 0.11);
-    --line-strong: rgba(26, 23, 20, 0.2);
-    --line-dark: rgba(255, 250, 240, 0.12);
-    --line-dark-strong: rgba(255, 250, 240, 0.22);
+    --line: rgba(18, 35, 56, 0.11);
+    --line-strong: rgba(18, 35, 56, 0.2);
+    --line-dark: rgba(248, 250, 252, 0.12);
+    --line-dark-strong: rgba(248, 250, 252, 0.22);
 
     /* Tipografía */
     --font-serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
@@ -52,11 +55,11 @@
     --radius-lg: 22px;
     --radius-pill: 999px;
 
-    --shadow-xs: 0 1px 2px rgba(22, 20, 18, 0.05);
-    --shadow-sm: 0 4px 14px rgba(22, 20, 18, 0.06), 0 1px 3px rgba(22, 20, 18, 0.04);
-    --shadow-md: 0 14px 36px rgba(22, 20, 18, 0.09), 0 2px 8px rgba(22, 20, 18, 0.05);
-    --shadow-lg: 0 24px 60px rgba(22, 20, 18, 0.18), 0 6px 18px rgba(22, 20, 18, 0.1);
-    --shadow-dark: 0 22px 50px rgba(10, 9, 8, 0.34);
+    --shadow-xs: 0 1px 2px rgba(18, 35, 56, 0.05);
+    --shadow-sm: 0 4px 14px rgba(18, 35, 56, 0.07), 0 1px 3px rgba(18, 35, 56, 0.04);
+    --shadow-md: 0 14px 36px rgba(18, 35, 56, 0.1), 0 2px 8px rgba(18, 35, 56, 0.05);
+    --shadow-lg: 0 24px 60px rgba(12, 24, 40, 0.2), 0 6px 18px rgba(12, 24, 40, 0.12);
+    --shadow-dark: 0 22px 50px rgba(10, 21, 35, 0.34);
 
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
     --container: 1240px;
@@ -93,8 +96,8 @@ body::before {
     inset: 0;
     pointer-events: none;
     z-index: 0;
-    opacity: 0.35;
-    background-image: radial-gradient(rgba(22, 20, 18, 0.035) 1px, transparent 0);
+    opacity: 0.32;
+    background-image: radial-gradient(rgba(18, 35, 56, 0.04) 1px, transparent 0);
     background-size: 24px 24px;
 }
 
@@ -501,8 +504,8 @@ summary:focus-visible {
     padding: 2.25rem 0 3.25rem;
     border-bottom: 1px solid var(--line);
     background:
-        radial-gradient(ellipse 70% 55% at 88% 12%, rgba(183, 138, 62, 0.14), transparent 70%),
-        radial-gradient(ellipse 55% 45% at 10% 90%, rgba(37, 107, 82, 0.06), transparent 65%),
+        radial-gradient(ellipse 68% 52% at 88% 10%, rgba(29, 78, 122, 0.1), transparent 70%),
+        radial-gradient(ellipse 52% 45% at 8% 88%, rgba(226, 180, 92, 0.14), transparent 65%),
         var(--paper);
 }
 
@@ -540,14 +543,14 @@ summary:focus-visible {
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--brass-dark);
+    color: var(--terracotta);
     margin-bottom: 0.85rem;
 }
 
 .hero-kicker-line {
     width: 24px;
     height: 1.5px;
-    background: var(--brass);
+    background: var(--terracotta);
     display: inline-block;
 }
 
@@ -564,7 +567,7 @@ summary:focus-visible {
 .hero-title em {
     font-style: italic;
     font-weight: 400;
-    color: var(--ink-700);
+    color: var(--academic-blue);
 }
 
 .hero-lead {
@@ -578,13 +581,13 @@ summary:focus-visible {
 /* Centro de búsqueda dual (Catálogo + Asistente IA) */
 .command-hub {
     background:
-        radial-gradient(circle at 100% 0%, rgba(214, 175, 102, 0.14), transparent 46%),
-        var(--ink-950);
+        radial-gradient(circle at 100% 0%, rgba(226, 180, 92, 0.18), transparent 48%),
+        linear-gradient(155deg, #162B45 0%, #122338 58%, #0E1C2E 100%);
     color: var(--paper-soft);
     border-radius: var(--radius-lg);
     padding: 1.25rem;
     box-shadow: var(--shadow-dark);
-    border: 1px solid rgba(255, 250, 240, 0.09);
+    border: 1px solid rgba(255, 250, 240, 0.1);
 }
 
 @media (min-width: 640px) {
@@ -911,10 +914,10 @@ summary:focus-visible {
     inset: 0;
     background: linear-gradient(
         180deg,
-        rgba(22, 20, 18, 0.22) 0%,
-        rgba(22, 20, 18, 0.38) 44%,
-        rgba(22, 20, 18, 0.78) 72%,
-        rgba(22, 20, 18, 0.94) 100%
+        rgba(15, 31, 51, 0.24) 0%,
+        rgba(15, 31, 51, 0.4) 44%,
+        rgba(15, 31, 51, 0.8) 72%,
+        rgba(14, 28, 46, 0.94) 100%
     );
 }
 
@@ -936,7 +939,7 @@ summary:focus-visible {
     gap: 0.45rem;
     padding: 0.35rem 0.75rem;
     border-radius: var(--radius-pill);
-    background: rgba(22, 20, 18, 0.76);
+    background: rgba(18, 35, 56, 0.78);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     color: var(--paper-soft);
@@ -944,7 +947,7 @@ summary:focus-visible {
     font-size: 0.69rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    border: 1px solid rgba(255, 250, 240, 0.16);
+    border: 1px solid rgba(255, 250, 240, 0.18);
 }
 
 .hero-photo-body {
@@ -1313,6 +1316,34 @@ summary:focus-visible {
 .discipline-card:hover .discipline-arrow {
     transform: translateX(4px);
     color: var(--brass-dark);
+}
+
+/* Pigmentos editoriales sutiles por disciplina (inspirados en colecciones clásicas de Humanidades) */
+.discipline-hg8 { --disc-accent: #9E3B33; --disc-soft: rgba(158, 59, 51, 0.11); }
+.discipline-hg9 { --disc-accent: #1D4E7A; --disc-soft: rgba(29, 78, 122, 0.11); }
+.discipline-hg7 { --disc-accent: #A87324; --disc-soft: rgba(168, 115, 36, 0.13); }
+.discipline-hg1 { --disc-accent: #1E6B52; --disc-soft: rgba(30, 107, 82, 0.12); }
+
+.discipline-card[class*="discipline-hg"] {
+    border-top: 3px solid var(--disc-accent);
+}
+.discipline-card[class*="discipline-hg"]::after {
+    background: var(--disc-accent);
+}
+.discipline-card[class*="discipline-hg"] .cdu-pill {
+    background: var(--disc-accent);
+    color: #FFFFFF;
+}
+.discipline-card[class*="discipline-hg"] .discipline-glyph {
+    background: var(--disc-soft);
+    color: var(--disc-accent);
+}
+.discipline-card[class*="discipline-hg"]:hover .discipline-glyph {
+    background: var(--disc-accent);
+    color: #FFFFFF;
+}
+.discipline-card[class*="discipline-hg"]:hover .discipline-arrow {
+    color: var(--disc-accent);
 }
 
 /* Fila inferior de Colecciones: Grados + Portales Digitales */
@@ -2289,10 +2320,10 @@ details.faq-item[open] .faq-chevron {
     z-index: 1500;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    background: rgba(22, 20, 18, 0.96);
+    background: rgba(18, 35, 56, 0.96);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(214, 175, 102, 0.35);
+    border-top: 1px solid rgba(226, 180, 92, 0.35);
     color: rgba(250, 247, 242, 0.85);
     font-family: var(--font-mono);
     font-size: 0.66rem;
