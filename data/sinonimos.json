@@ -15,6 +15,8 @@
     "bable": ["asturiano", "asturianu", "asturias"],
     "romances": ["romancero", "baladas", "tradicion oral"],
     "mitos": ["mitologia", "mito", "leyendas", "dioses"],
-    "feminismos": ["feminismo", "mujer", "mujeres", "genero", "igualdad"]
+    "feminismos": ["feminismo", "mujer", "mujeres", "genero", "igualdad"],
+    "turgenev": ["turguenev"],
+    "turguenev": ["turgenev"]
   }
 }

@@ -101,9 +101,12 @@
 
         let resultados = [];
 
-        // 0. Búsqueda por Signatura
+        // 0. Búsqueda por Signatura (HG y resto de códigos de sala/depósito)
+        const pareceSignatura = /^(HG|HR|HI|HT|HE|HMONT|HMSR|AC|F|H|L)\s*\d/i.test(textoLimpioBusqueda)
+            || textoLimpioBusqueda.toUpperCase().startsWith('HG')
+            || textoLimpioBusqueda.length <= 6;
         const resultadosSignatura = librosNormalizados.filter(libro => libro._sNorm.includes(queryNorm));
-        if (resultadosSignatura.length > 0 && (textoLimpioBusqueda.toUpperCase().startsWith('HG') || textoLimpioBusqueda.length <= 6)) {
+        if (resultadosSignatura.length > 0 && pareceSignatura) {
             return {
                 tipo: 'signatura',
                 terminoUsado: textoLimpioBusqueda,

@@ -890,9 +890,40 @@
             terminosEN: estado.terminosEN
         };
 
+        // Detección directa de signatura (ej. "hg820/trev", "HG946", "L820-5228")
+        const matchSigDirecta = textoOriginal.match(/\b((?:HG|HR|HI|HT|HE|HMONT|HMSR|AC|F|H|L)\s*\d[^\s,;]*)/i);
+        const sigNormBuscada = matchSigDirecta ? limpiarTexto(matchSigDirecta[1]) : '';
+
         // Evaluar cada libro del catálogo con criterio bibliotecario
         const candidatos = [];
-        if (grupos.length > 0) {
+        if (sigNormBuscada && !esRefinamiento) {
+            for (let i = 0; i < db.libros.length; i++) {
+                const libro = db.libros[i];
+                if (estado.filtros.soloHG && !libro._esHG) continue;
+                if (estado.filtros.anioDesde && (!libro._anio || libro._anio < estado.filtros.anioDesde)) continue;
+                if (estado.filtros.anioHasta && (!libro._anio || libro._anio > estado.filtros.anioHasta)) continue;
+
+                const sNorm = libro._sNorm || limpiarTexto(libro.signatura);
+                if (sNorm && sNorm.includes(sigNormBuscada)) {
+                    const exacta = sNorm === sigNormBuscada;
+                    const prefijo = sNorm.startsWith(sigNormBuscada);
+                    candidatos.push({
+                        libro,
+                        evalRes: {
+                            cubiertos: Math.max(1, grupos.length),
+                            aciertosDirectos: Math.max(1, grupos.length),
+                            aciertosPersonaAutor: 0,
+                            puntos: exacta ? 500 : (prefijo ? 350 : 220),
+                            enGrado: db.indiceGrado && db.indiceGrado.has(libro._tNorm) ? 1 : 0,
+                            esHGCompleto: libro._esHGCompleto ? 1 : 0,
+                            anio: libro._anio || 0
+                        }
+                    });
+                }
+            }
+        }
+
+        if (candidatos.length === 0 && grupos.length > 0) {
             for (let i = 0; i < db.libros.length; i++) {
                 const libro = db.libros[i];
                 if (estado.filtros.soloHG && !libro._esHG) continue;
