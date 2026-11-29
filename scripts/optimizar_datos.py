@@ -125,9 +125,20 @@ def pre_cruzar_grado3(libros_brutos):
     print(f"Grados/grado3.json pre-cruzado y minificado: {before} B -> {after} B")
 
 
+def detectar_archivos_libros():
+    """Detecta todos los ficheros libros1.json, libros2.json, ... ordenados numéricamente."""
+    encontrados = []
+    for nombre in os.listdir(ROOT):
+        m = re.match(r"^libros(\d+)\.json$", nombre)
+        if m:
+            encontrados.append((int(m.group(1)), nombre))
+    encontrados.sort(key=lambda x: x[0])
+    return [nombre for _, nombre in encontrados] or ["libros1.json", "libros2.json", "libros3.json"]
+
+
 def optimizar_libros_principales():
-    """Compacta libros1..3.json en arrays [autor, titulo, fecha, signatura] sin EXP ni duplicados."""
-    rutas = ["libros1.json", "libros2.json", "libros3.json"]
+    """Compacta libros1..N.json en arrays [autor, titulo, fecha, signatura] sin EXP ni duplicados."""
+    rutas = detectar_archivos_libros()
     libros_brutos = []
     before_total = 0
     for rel in rutas:
@@ -159,7 +170,7 @@ def optimizar_libros_principales():
             json.dump(trozo, fh, ensure_ascii=False, separators=(",", ":"))
         after_total += os.path.getsize(p)
 
-    print(f"libros1..3.json compactados: {before_total/1024/1024:.2f} MiB -> {after_total/1024/1024:.2f} MiB ({len(compactos)} registros)")
+    print(f"{', '.join(rutas)} compactados: {before_total/1024/1024:.2f} MiB -> {after_total/1024/1024:.2f} MiB ({len(compactos)} registros)")
 
 
 def optimizar_grados_libros():
@@ -215,7 +226,7 @@ def minificar_auxiliares_y_manifest():
 
     manifest_path = os.path.join(ROOT, "manifest.json")
     manifest = {
-        "libros": ["libros1.json", "libros2.json", "libros3.json"],
+        "libros": detectar_archivos_libros(),
         "gradosLibros": ["Grados/libros_1.json", "Grados/libros_2.json"],
     }
     with open(manifest_path, "w", encoding="utf-8") as fh:
