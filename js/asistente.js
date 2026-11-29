@@ -955,8 +955,15 @@
             const clave = global.normalizarClave ? global.normalizarClave(libro.titulo) : libro._tNorm;
             if (estado.excluidos.has(clave)) continue;
 
+            const sig = String(libro.signatura || '').trim();
+            const sigKey = sig.toLowerCase();
+            const cant = Math.max(1, parseInt(libro.ejemplares, 10) || 1);
+
             if (!agrupados.has(clave)) {
+                if (agrupados.size >= 40) continue;
                 const asigs = db.indiceGrado.get(libro._tNorm);
+                const ejPorSig = {};
+                if (sig) ejPorSig[sigKey] = cant;
                 agrupados.set(clave, {
                     titulo: libro.titulo || 'Sin título',
                     autor: libro.autor || 'Sin autor',
@@ -964,18 +971,22 @@
                     materia: asigs
                         ? `Bibliografía de Grado (${Array.from(asigs)[0]})`
                         : (libro._esHG ? 'Libre Acceso en Sala' : 'Catálogo Humanidades'),
-                    signaturas: [libro.signatura],
+                    signaturas: sig ? [sig] : [],
+                    ejemplaresPorSignatura: ejPorSig,
+                    ejemplaresTotal: cant,
                     coincidenciasKeywords: `${evalRes.cubiertos}/${grupos.length}`,
                     enGrado: Boolean(asigs)
                 });
             } else {
                 const existente = agrupados.get(clave);
-                if (libro.signatura && !existente.signaturas.some(s => s.toLowerCase() === libro.signatura.toLowerCase())) {
-                    existente.signaturas.push(libro.signatura);
+                existente.ejemplaresTotal += cant;
+                if (sig) {
+                    if (!existente.signaturas.some(s => s.toLowerCase() === sigKey)) {
+                        existente.signaturas.push(sig);
+                    }
+                    existente.ejemplaresPorSignatura[sigKey] = (existente.ejemplaresPorSignatura[sigKey] || 0) + cant;
                 }
             }
-
-            if (agrupados.size >= 40) break;
         }
 
         const agrupadosTodos = Array.from(agrupados.values());

@@ -2943,6 +2943,17 @@ details.faq-item[open] .faq-chevron {
     border-radius: var(--radius-xs);
 }
 
+.chat-badge-copies {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    background: var(--brass-soft);
+    color: var(--ink-950);
+    border: 1px solid var(--brass-border);
+    padding: 0.16rem 0.5rem;
+    border-radius: var(--radius-xs);
+}
+
 .chat-book-title {
     display: block;
     font-family: var(--font-serif);

@@ -1660,7 +1660,8 @@
                     const tituloTxt = `${index + 1}. ${limpiarTextoParaPDF(libro.titulo)}`;
                     const autorTxt = `Autor: ${limpiarTextoParaPDF(libro.autor)}${libro.fecha ? ' (' + limpiarTextoParaPDF(libro.fecha) + ')' : ''}`;
                     const materiaTxt = libro.materia ? `Categoría: ${limpiarTextoParaPDF(libro.materia)}` : '';
-                    const sigsTxt = `Signatura / Ubicación: ${limpiarTextoParaPDF(libro.signaturas.join(' / '))}`;
+                    const ejPdfTxt = (libro.ejemplaresTotal && libro.ejemplaresTotal > 1) ? ` (${libro.ejemplaresTotal} ejemplares)` : '';
+                    const sigsTxt = `Signatura / Ubicación: ${limpiarTextoParaPDF(libro.signaturas.join(' / '))}${ejPdfTxt}`;
 
                     doc.setFont('times', 'bold');
                     doc.setFontSize(12);
@@ -1803,10 +1804,13 @@
                    </button>`
                 : '';
 
+            const cantSig = (libro.ejemplaresPorSignatura && libro.ejemplaresPorSignatura[sigLimpia.toLowerCase()]) || 1;
+            const sufijoEj = cantSig > 1 ? ` (${cantSig} ej.)` : '';
+
             return `
             <div class="sig-wrap">
                 <a href="${opacUrl}" target="_blank" rel="noopener noreferrer" data-titulo="${escapeHTML(libro.titulo)}" data-signatura="${escapeHTML(sigLimpia)}" class="link-opac-chat" title="${escapeHTML(textoUbicacion)} · Clic para ver disponibilidad en OPAC">
-                    ${escapeHTML(sigLimpia)} ↗
+                    ${escapeHTML(sigLimpia)}${sufijoEj} ↗
                 </a>
                 ${botonMapa}
                 <span class="sig-location-mobile">${escapeHTML(textoUbicacion)}</span>
@@ -1817,7 +1821,8 @@
             if (!ultimosLibrosGenerados || ultimosLibrosGenerados.length === 0) return;
             const textoCitas = ultimosLibrosGenerados.map((l, i) => {
                 const anio = l.fecha ? ` (${l.fecha})` : '';
-                return `${i + 1}. ${l.autor}${anio}. ${l.titulo}. [Signatura: ${l.signaturas.join(' / ')}]`;
+                const ejTxt = (l.ejemplaresTotal && l.ejemplaresTotal > 1) ? ` · ${l.ejemplaresTotal} ejemplares` : '';
+                return `${i + 1}. ${l.autor}${anio}. ${l.titulo}. [Signatura: ${l.signaturas.join(' / ')}${ejTxt}]`;
             }).join('\n');
             navigator.clipboard?.writeText(textoCitas).then(() => {
                 const orig = boton.innerHTML;
@@ -1881,6 +1886,11 @@
                     listaSignaturas = sigRaw.split(/\s*\|\|\|\s*/).map(s => s.trim()).filter(Boolean);
                 }
 
+                const ejPorSigEntrada = (libro.ejemplaresPorSignatura && typeof libro.ejemplaresPorSignatura === 'object')
+                    ? { ...libro.ejemplaresPorSignatura }
+                    : {};
+                const ejTotalEntrada = Math.max(1, parseInt(libro.ejemplaresTotal || libro.ejemplares, 10) || 1);
+
                 const claveTitulo = normalizarClave(titulo);
                 if (!titulosMostradosGlobal.includes(claveTitulo)) {
                     titulosMostradosGlobal.push(claveTitulo);
@@ -1890,6 +1900,8 @@
                     librosAgrupadosMap.set(claveTitulo, {
                         titulo, autor, fecha, materia,
                         signaturas: [...listaSignaturas],
+                        ejemplaresPorSignatura: ejPorSigEntrada,
+                        ejemplaresTotal: ejTotalEntrada,
                         esLocal,
                         coincidenciasKeywords: libro.coincidenciasKeywords || ''
                     });
@@ -1897,6 +1909,12 @@
                     const existente = librosAgrupadosMap.get(claveTitulo);
                     if (esLocal) existente.esLocal = true;
                     if (!existente.fecha && fecha) existente.fecha = fecha;
+                    if (esLocal) {
+                        Object.entries(ejPorSigEntrada).forEach(([k, v]) => {
+                            existente.ejemplaresPorSignatura[k] = Math.max(existente.ejemplaresPorSignatura[k] || 0, v);
+                        });
+                        existente.ejemplaresTotal = Math.max(existente.ejemplaresTotal, ejTotalEntrada);
+                    }
                     listaSignaturas.forEach(sig => {
                         if (sig && !sig.includes('No disponible') && !existente.signaturas.some(s => s.toLowerCase() === sig.toLowerCase())) {
                             existente.signaturas = existente.signaturas.filter(s => !s.includes('No disponible'));
@@ -2074,6 +2092,10 @@
 
                         const badgeMateria = safeMateria ? `<span class="chat-badge-dark">${safeMateria}</span>` : '';
                         const badgeFecha = safeFecha ? `<span class="chat-badge-year">${safeFecha}</span>` : '';
+                        const numEj = Math.max(1, parseInt(libro.ejemplaresTotal, 10) || 1);
+                        const badgeEjemplares = numEj > 1
+                            ? `<span class="chat-badge-copies" title="Número total de ejemplares en catálogo">${numEj} ejemplares</span>`
+                            : '';
                         const badgeCoincidencia = libro.coincidenciasKeywords
                             ? `<span class="chat-badge-match" title="Palabras clave o sinónimos coincidentes">${escapeHTML(libro.coincidenciasKeywords)} conceptos</span>`
                             : '';
@@ -2085,7 +2107,7 @@
                         htmlTarjetas += `
                             <div class="chat-row">
                                 <div class="chat-book-card ${libro.esLocal ? '' : 'is-external'}">
-                                    <div class="chat-badges">${badgeMateria}${badgeFecha}${badgeCoincidencia}</div>
+                                    <div class="chat-badges">${badgeMateria}${badgeEjemplares}${badgeFecha}${badgeCoincidencia}</div>
                                     <strong class="chat-book-title" title="${safeTitulo}">${safeTitulo}</strong>
                                     <span class="chat-book-author" title="${safeAutor}">${safeAutor}</span>
                                     <div class="chat-book-sigs">${etiquetasSignaturas}</div>
