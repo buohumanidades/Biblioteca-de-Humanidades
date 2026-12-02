@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Grado · Biblioteca de Humanidades</title>
+    <meta name="description" content="Bibliografía recomendada, disponibilidad física en sala y guías docentes de los Grados de Artes y Humanidades (Universidad de Oviedo).">
+    <meta name="theme-color" content="#1A1817">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script>
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        colors: {
+                            stone: { 50: '#FAF8F5', 100: '#F4F0E8', 200: '#E6DFC5', 300: '#D5CBBF', 800: '#2A2725', 900: '#1A1817' },
+                            sand: '#C5A059'
+                        },
+                        fontFamily: {
+                            serif: ['Cormorant Garamond', 'serif'],
+                            sans: ['Plus Jakarta Sans', 'sans-serif'],
+                            mono: ['Space Grotesk', 'monospace']
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F4F0E8;
+            color: #1A1817;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+        }
+        .editorial-title { font-family: 'Cormorant Garamond', serif; letter-spacing: -0.02em; line-height: 1.08; }
+        .dot-spaced { letter-spacing: 0.25em; text-transform: uppercase; }
+        .grid-line-b { border-bottom: 1px solid rgba(26, 24, 23, 0.12); }
+        .modal-active { opacity: 1 !important; pointer-events: auto !important; }
+        .modal-content-active { transform: translateY(0) !important; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .svg-spin { animation: spin 1s linear infinite; }
+        a:focus-visible, button:focus-visible, input:focus-visible {
+            outline: 2px solid #C5A059;
+            outline-offset: 2px;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #F4F0E8; }
+        ::-webkit-scrollbar-thumb { background: #1A1817; }
+    </style>
+</head>
+<body id="top" class="antialiased selection:bg-stone-800 selection:text-stone-50 flex flex-col min-h-screen">
+
+    <!-- HEADER SUPERIOR -->
+    <header class="sticky top-0 z-40 bg-stone-100/95 backdrop-blur-md grid-line-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center gap-3">
+            <div class="min-w-0">
+                <span class="block text-xs font-mono font-medium tracking-[0.3em] text-stone-800 uppercase">B . U . O</span>
+                <span class="text-[11px] text-stone-600 font-mono tracking-wider block mt-0.5 truncate">CAMPUS DE EL MILÁN · GRADOS</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="volverAtras()" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono px-3 sm:px-4 py-2 border border-stone-800 text-stone-800 hover:bg-stone-900 hover:text-stone-100 transition-all uppercase tracking-wider">
+                    <svg aria-hidden="true" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                    <span>Volver</span>
+                </button>
+                <a href="../index.html" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono px-3 sm:px-4 py-2 bg-stone-900 text-stone-100 hover:bg-sand hover:text-stone-900 transition-all uppercase tracking-wider">
+                    <span>Inicio</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- BANNER HERO -->
+    <section class="grid-line-b bg-stone-900 text-stone-100 relative overflow-hidden">
+        <img src="libro.jpg" onerror="this.src='../imagenes/libros.jpg'; this.onerror=null;" alt="Libros recomendados de la Biblioteca de Humanidades" class="absolute inset-0 w-full h-full object-cover opacity-20 filter grayscale">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-5 sm:gap-6">
+            <div>
+                <span class="text-xs font-mono text-sand font-semibold uppercase tracking-widest block mb-3">[ BIBLIOGRAFÍA RECOMENDADA ]</span>
+                <h1 id="tituloGrado" class="editorial-title text-4xl sm:text-5xl md:text-6xl font-light mb-2">Cargando titulación...</h1>
+                <p class="text-stone-300 font-mono text-[11px] sm:text-xs uppercase tracking-widest leading-relaxed">
+                    Consulta textos, disponibilidad física y guías docentes.
+                </p>
+            </div>
+            <div class="text-left md:text-right border-t md:border-t-0 border-stone-700 pt-3 md:pt-0 w-full md:w-auto">
+                <span id="titleCursoText" class="block font-serif text-2xl sm:text-3xl text-sand">PRIMER CURSO</span>
+                <span id="titleTrimestreText" class="block font-mono text-xs sm:text-sm text-stone-300 uppercase tracking-widest mt-1">Primer Semestre</span>
+            </div>
+        </div>
+    </section>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex-1 w-full">
+
+        <!-- PANELES DE CONTROL (CURSO, SEMESTRE Y FILTRO) -->
+        <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 justify-between items-start lg:items-center mb-8 sm:mb-10 pb-6 sm:pb-8 grid-line-b">
+
+            <div class="flex flex-col gap-5 w-full lg:w-auto">
+                <!-- Selector de Curso -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+                    <span class="font-mono text-xs text-stone-600 uppercase tracking-widest sm:w-20">Curso</span>
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Seleccionar curso">
+                        <button type="button" class="btn-curso font-mono text-xs px-4 py-2 border border-stone-900 bg-stone-900 text-stone-100 transition-colors" data-curso="1" aria-pressed="true" onclick="cambiarCurso(1)">1º</button>
+                        <button type="button" class="btn-curso font-mono text-xs px-4 py-2 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors" data-curso="2" aria-pressed="false" onclick="cambiarCurso(2)">2º</button>
+                        <button type="button" class="btn-curso font-mono text-xs px-4 py-2 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors" data-curso="3" aria-pressed="false" onclick="cambiarCurso(3)">3º</button>
+                        <button type="button" class="btn-curso font-mono text-xs px-4 py-2 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors" data-curso="4" aria-pressed="false" onclick="cambiarCurso(4)">4º</button>
+                    </div>
+                </div>
+
+                <!-- Selector de Semestre -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+                    <span class="font-mono text-xs text-stone-600 uppercase tracking-widest sm:w-20">Semestre</span>
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Seleccionar semestre">
+                        <button type="button" class="btn-trimestre font-mono text-xs px-4 py-2 border border-stone-900 bg-stone-900 text-stone-100 transition-colors" data-trimestre="1" aria-pressed="true" onclick="cambiarTrimestre(1)">1º Semestre</button>
+                        <button type="button" class="btn-trimestre font-mono text-xs px-4 py-2 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors" data-trimestre="2" aria-pressed="false" onclick="cambiarTrimestre(2)">2º Semestre</button>
+                    </div>
+                </div>
+
+                <!-- Filtro rápido por Carácter / Búsqueda -->
+                <div id="barraFiltros" class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+                    <span class="font-mono text-xs text-stone-600 uppercase tracking-widest sm:w-20">Filtrar</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" class="btn-caracter font-mono text-[11px] px-3 py-1.5 border border-stone-900 bg-stone-900 text-stone-100 transition-colors uppercase tracking-wider" data-caracter="todas" aria-pressed="true" onclick="cambiarCaracter('todas')">Todas</button>
+                        <button type="button" class="btn-caracter font-mono text-[11px] px-3 py-1.5 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors uppercase tracking-wider" data-caracter="obligatorias" aria-pressed="false" onclick="cambiarCaracter('obligatorias')">Básicas / Oblig.</button>
+                        <button type="button" class="btn-caracter font-mono text-[11px] px-3 py-1.5 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors uppercase tracking-wider" data-caracter="optativas" aria-pressed="false" onclick="cambiarCaracter('optativas')">Optativas</button>
+                        <input id="inputFiltroAsignatura" type="search" placeholder="Buscar asignatura..." aria-label="Filtrar asignaturas por nombre" oninput="actualizarAsignaturas()"
+                            class="font-sans text-xs px-3 py-1.5 border border-stone-300 bg-white text-stone-800 placeholder:text-stone-400 focus:border-stone-900 w-48 sm:w-56">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Instrucciones Breves -->
+            <div class="bg-stone-200/60 p-4 sm:p-6 border-l-2 border-sand w-full lg:w-auto lg:max-w-sm">
+                <ul class="space-y-2.5 font-mono text-xs text-stone-700 leading-relaxed">
+                    <li class="flex items-start gap-2">
+                        <svg aria-hidden="true" class="w-3.5 h-3.5 text-sand shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        <span>Pulsa en la <strong>asignatura</strong> para abrir la Guía Docente oficial.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <svg aria-hidden="true" class="w-3.5 h-3.5 text-sand shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                        <span>Pulsa en <strong>Textos</strong> para consultar bibliografía y plano en sala.</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- LISTA MÓVIL DE ASIGNATURAS (< md) -->
+        <div id="listaAsignaturasMovil" class="md:hidden space-y-3" aria-live="polite">
+            <!-- Se carga dinámicamente -->
+        </div>
+
+        <!-- TABLA PRINCIPAL DE ASIGNATURAS (>= md) -->
+        <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b-2 border-stone-800 text-stone-900 font-mono text-xs uppercase tracking-widest">
+                        <th class="py-4 px-4 font-semibold w-1/2">Asignatura</th>
+                        <th class="py-4 px-4 font-semibold w-24 text-center">Créditos</th>
+                        <th class="py-4 px-4 font-semibold w-1/4">Carácter</th>
+                        <th class="py-4 px-4 font-semibold w-40 text-center">Consultas</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaAsignaturasCuerpo" class="text-base text-stone-800 font-sans">
+                    <!-- Se carga dinámicamente -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-stone-900 text-stone-100 pt-10 pb-8 font-mono text-xs mt-10 border-t border-stone-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6">
+            <div class="pb-6 border-b border-stone-800 text-center">
+                <span class="dot-spaced text-stone-400 text-[10px] sm:text-xs block mb-2">U . N . I . V . E . R . S . I . D . A . D .  D . E .  O . V . I . E . D . O</span>
+                <h2 class="editorial-title text-2xl sm:text-3xl text-stone-100 font-light font-serif">Biblioteca de Humanidades</h2>
+                <p class="text-stone-400 text-xs mt-2">CAMPUS DE EL MILÁN · L–V 08:00 – 20:00 h · buobh@uniovi.es</p>
+            </div>
+            <div class="flex flex-col sm:flex-row justify-between items-center pt-5 text-stone-400 text-[11px] gap-3">
+                <span>© 2026 Universidad de Oviedo · Biblioteca de Humanidades</span>
+                <div class="flex items-center gap-4">
+                    <a href="../index.html" class="text-stone-300 hover:text-sand transition-colors">Portada</a>
+                    <a href="../resultados.html" class="text-stone-300 hover:text-sand transition-colors">Buscador</a>
+                    <a href="#top" class="text-stone-300 hover:text-sand transition-colors uppercase">↑ Arriba</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL BIBLIOGRAFÍA -->
+    <div id="modalBibliografia" role="dialog" aria-modal="true" aria-labelledby="modalTitulo"
+        class="fixed inset-0 z-[2000] bg-stone-900/80 backdrop-blur-sm flex justify-center items-center p-3 sm:p-6 opacity-0 pointer-events-none transition-all duration-300" onclick="cerrarModal('modalBibliografia')">
+        <div class="bg-stone-100 w-full max-w-4xl max-h-[88dvh] flex flex-col relative rounded-sm shadow-2xl border border-stone-200 transform translate-y-4 transition-transform duration-300 modal-content" onclick="event.stopPropagation()">
+
+            <button type="button" onclick="cerrarModal('modalBibliografia')" aria-label="Cerrar bibliografía recomendada"
+                class="absolute top-4 right-4 sm:top-6 sm:right-6 text-stone-500 hover:text-stone-900 p-2 border border-stone-300 hover:border-stone-900 transition-colors z-10">
+                <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+
+            <div class="p-4 sm:p-6 md:p-8 border-b border-stone-200 shrink-0 pr-14 sm:pr-16">
+                <span class="text-[10px] font-mono uppercase tracking-widest text-sand font-bold mb-1.5 block">Textos recomendados</span>
+                <h2 id="modalTitulo" class="editorial-title text-2xl sm:text-3xl md:text-4xl font-light text-stone-900">Cargando...</h2>
+            </div>
+
+            <div id="modalListaCuerpo" class="p-4 sm:p-6 md:p-8 overflow-y-auto flex-1">
+                <!-- Tarjetas dinámicas de libros -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL LOCALIZADOR EMBEBIDO -->
+    <div id="modalLocalizador" role="dialog" aria-modal="true" aria-labelledby="modal-loc-titulo"
+        class="fixed inset-0 z-[2500] bg-stone-900/80 backdrop-blur-md flex justify-center items-center p-2 sm:p-5 opacity-0 pointer-events-none transition-all duration-300" onclick="if (event.target === this) cerrarModalLocalizador()">
+        <div class="bg-stone-50 w-full h-[92dvh] md:w-11/12 md:h-[90vh] max-w-6xl flex flex-col p-3 sm:p-5 relative transform translate-y-6 transition-transform duration-300 modal-content border border-stone-200 shadow-2xl">
+            <div class="flex justify-between items-center gap-3 mb-3 pb-3 border-b border-stone-200 shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                        <span id="modal-loc-titulo" class="font-mono text-xs text-stone-700 font-bold uppercase tracking-widest">UBICACIÓN EN BIBLIOTECA</span>
+                    </div>
+                    <p id="modal-loc-subtitulo" class="text-xs text-stone-500 truncate mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="link-modal-fullscreen" href="#" target="_blank" rel="noopener noreferrer"
+                        class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono px-3 py-1.5 border border-stone-300 text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors" title="Abrir plano en pestaña nueva">
+                        <span>Abrir aparte</span>
+                        <span aria-hidden="true">↗</span>
+                    </a>
+                    <button type="button" onclick="cerrarModalLocalizador()" aria-label="Cerrar ventana de ubicación"
+                        class="text-stone-600 hover:text-stone-900 p-2 border border-stone-300 hover:border-stone-900 transition-colors flex items-center justify-center" title="Cerrar ventana (Esc)">
+                        <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="relative flex-1 w-full border border-stone-200 bg-white overflow-hidden">
+                <div id="iframe-loader-grado" class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stone-50 text-xs font-mono text-stone-500 pointer-events-none z-20">
+                    <svg aria-hidden="true" class="w-6 h-6 text-sand svg-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                    <span>Cargando plano interactivo...</span>
+                </div>
+                <iframe id="iframeLocalizador" title="Plano de ubicación en la biblioteca" src="about:blank" class="w-full h-full border-0 bg-white relative z-10"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ALERTAS -->
+    <div id="customModalMensajes" role="dialog" aria-modal="true" aria-labelledby="modalAlertaTitulo"
+        class="fixed inset-0 z-[3000] bg-stone-900/65 backdrop-blur-sm flex justify-center items-center p-4 opacity-0 pointer-events-none transition-all duration-300" onclick="cerrarModalMensajes()">
+        <div class="bg-stone-50 w-full max-w-sm p-6 sm:p-8 text-center border border-stone-200 shadow-2xl transform translate-y-4 transition-transform duration-300 modal-content" onclick="event.stopPropagation()">
+            <div class="w-12 h-12 mx-auto mb-4 flex items-center justify-center bg-amber-100 text-amber-800 border border-amber-300" aria-hidden="true">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </div>
+            <h2 id="modalAlertaTitulo" class="sr-only">Aviso de ubicación</h2>
+            <p id="modalMessageText" class="font-sans text-sm text-stone-700 mb-6 whitespace-pre-wrap leading-relaxed">Mensaje</p>
+            <button type="button" onclick="cerrarModalMensajes()" class="w-full bg-stone-900 text-stone-100 py-3 font-mono text-xs uppercase tracking-widest hover:bg-sand hover:text-stone-900 transition-colors">
+                Aceptar
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MOTOR LÓGICO Y DE DATOS                    -->
+    <!-- ========================================== -->
+    <script src="../js/utils.js"></script>
+    <script src="../js/signaturas.js"></script>
+    <script>
+        const { escapeHTML, normalizarPalabras } = window.BUOUtils;
+        const { resolverUrlLocalizador } = window.BUOSignaturas;
+
+        const CATALOGO_GRADOS = {
+            1: { nombre: 'Grado en Estudios Clásicos y Románicos', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/estudiosclasicosromanicos' },
+            2: { nombre: 'Grado en Estudios Ingleses', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/estudiosingleses' },
+            3: { nombre: 'Grado en Filosofía', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/filosofia' },
+            4: { nombre: 'Grado en Geografía y Ordenación del Territorio', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/geografia' },
+            5: { nombre: 'Grado en Historia', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/historia' },
+            6: { nombre: 'Grado en Historia del Arte', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/historiadelarte' },
+            7: { nombre: 'Grado en Historia y Ciencias de la Música', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/historiamusica' },
+            8: { nombre: 'Grado en Lengua Española y sus Literaturas', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/lenguaespa%C3%B1ola' },
+            9: { nombre: 'Grado en Lenguas Modernas y sus Literaturas', urlOficial: 'https://www.uniovi.es/estudia/grados/humanidades/lenguasmodernas' }
+        };
+
+        const params = new URLSearchParams(window.location.search);
+        const gradoId = CATALOGO_GRADOS[Number(params.get('g'))] ? Number(params.get('g')) : 2;
+        const INFO_GRADO = CATALOGO_GRADOS[gradoId];
+        const URL_GUIA_FALLBACK = INFO_GRADO.urlOficial;
+
+        let cursoActual = 1;
+        let trimestreActual = 1;
+        let caracterFiltro = 'todas';
+        let datosGrado = null;
+        let datosGuias = null;
+        let promesaCargaLibros = null;
+
+        const SVG_EXTERNAL = '<svg aria-hidden="true" class="w-3 h-3 text-stone-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+        const SVG_BOOK = '<svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+        const SVG_SPINNER = '<svg aria-hidden="true" class="w-3.5 h-3.5 svg-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+        const SVG_PIN = '<svg aria-hidden="true" class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+
+        function volverAtras() {
+            if (window.history.length > 1 && document.referrer && document.referrer.startsWith(window.location.origin)) {
+                window.history.back();
+            } else {
+                window.location.href = '../index.html';
+            }
+        }
+
+        function sanitizarUrlExterna(url, fallback) {
+            const val = String(url || '').trim();
+            return /^https?:\/\//i.test(val) ? val : fallback;
+        }
+
+        function actualizarBloqueoScroll() {
+            const hayModalAbierto = ['modalBibliografia', 'modalLocalizador', 'customModalMensajes']
+                .some(id => document.getElementById(id)?.classList.contains('modal-active'));
+            document.body.style.overflow = hayModalAbierto ? 'hidden' : '';
+        }
+
+        function extraerLibroNormalizado(item) {
+            if (Array.isArray(item)) {
+                return {
+                    titulo: String(item[1] || '').trim(),
+                    signatura: String(item[3] || '').trim(),
+                    _palabrasTitulo: normalizarPalabras(item[1] || '')
+                };
+            }
+            const titulo = String(item.titulo || item.Titulo || '').trim();
+            return {
+                titulo,
+                signatura: String(item.signatura || item.Signatura || '').trim(),
+                _palabrasTitulo: normalizarPalabras(titulo)
+            };
+        }
+
+        function cargarTodosLosLibros() {
+            if (promesaCargaLibros !== null) { return promesaCargaLibros; }
+            promesaCargaLibros = (async () => {
+                let rutas = ['libros1.json', 'libros2.json', 'libros3.json'];
+                try {
+                    const manRes = await fetch('../manifest.json');
+                    if (manRes.ok) {
+                        const manifest = await manRes.json();
+                        if (Array.isArray(manifest.libros) && manifest.libros.length > 0) {
+                            rutas = manifest.libros;
+                        }
+                    }
+                } catch (e) {}
+
+                const respuestas = await Promise.all(
+                    rutas.map(ruta =>
+                        fetch(`../${ruta}`)
+                            .then(r => (r.ok ? r.json() : []))
+                            .catch(() => [])
+                    )
+                );
+
+                const librosTemp = [];
+                for (const data of respuestas) {
+                    if (!Array.isArray(data)) continue;
+                    for (const item of data) {
+                        const reg = extraerLibroNormalizado(item);
+                        if (!reg.signatura.toUpperCase().startsWith('EXP')) {
+                            librosTemp.push(reg);
+                        }
+                    }
+                }
+                return librosTemp;
+            })();
+            return promesaCargaLibros;
+        }
+
+        async function buscarEnBiblioteca(tituloObra) {
+            const libros = await cargarTodosLosLibros();
+            if (libros.length === 0) return [];
+            const palabrasObra = normalizarPalabras(tituloObra);
+            if (palabrasObra.length === 0) return [];
+
+            const mapaEjemplares = new Map();
+            const esLargo = palabrasObra.length > 9;
+            const claveObra = esLargo ? palabrasObra.slice(0, 9).join(' ') : palabrasObra.join(' ');
+
+            for (const libro of libros) {
+                const palabrasLibro = libro._palabrasTitulo;
+                let coincide = false;
+
+                if (esLargo) {
+                    if (palabrasLibro.length >= 9 && palabrasLibro.slice(0, 9).join(' ') === claveObra) { coincide = true; }
+                } else {
+                    if (palabrasObra.length === palabrasLibro.length && palabrasLibro.join(' ') === claveObra) { coincide = true; }
+                }
+
+                if (coincide) {
+                    const claveUnica = `${libro.signatura}|${libro.titulo}`;
+                    if (mapaEjemplares.has(claveUnica)) {
+                        mapaEjemplares.get(claveUnica).ejemplares++;
+                    } else {
+                        mapaEjemplares.set(claveUnica, { signatura: libro.signatura, titulo: libro.titulo, ejemplares: 1 });
+                    }
+                }
+            }
+            return Array.from(mapaEjemplares.values());
+        }
+
+        function ocultarLoaderIframe() {
+            const loader = document.getElementById('iframe-loader-grado');
+            if (loader) {
+                loader.classList.add('hidden');
+                loader.classList.remove('flex');
+            }
+        }
+
+        async function abrirModalLocalizador(sigOriginal, titulo) {
+            const modal = document.getElementById('modalLocalizador');
+            const iframe = document.getElementById('iframeLocalizador');
+            const loader = document.getElementById('iframe-loader-grado');
+            const subtitulo = document.getElementById('modal-loc-subtitulo');
+            const linkFullscreen = document.getElementById('link-modal-fullscreen');
+
+            if (loader) {
+                loader.classList.remove('hidden');
+                loader.classList.add('flex');
+            }
+            if (subtitulo) subtitulo.textContent = `${sigOriginal} · ${titulo || ''}`;
+
+            modal.classList.add('modal-active');
+            modal.querySelector('.modal-content').classList.add('modal-content-active');
+            actualizarBloqueoScroll();
+
+            const url = await resolverUrlLocalizador(sigOriginal, titulo || '', '', '', '../');
+            if (!modal.classList.contains('modal-active')) return;
+            if (iframe) iframe.src = url;
+            if (linkFullscreen) linkFullscreen.href = url;
+        }
+
+        function cerrarModalLocalizador() {
+            const modal = document.getElementById('modalLocalizador');
+            if (!modal || !modal.classList.contains('modal-active')) return;
+            modal.classList.remove('modal-active');
+            modal.querySelector('.modal-content').classList.remove('modal-content-active');
+            actualizarBloqueoScroll();
+            setTimeout(() => {
+                if (!modal.classList.contains('modal-active')) {
+                    const iframe = document.getElementById('iframeLocalizador');
+                    if (iframe) iframe.src = 'about:blank';
+                }
+            }, 300);
+        }
+
+        function localizarLibroDirecto(signatura, titulo) {
+            const sigOriginal = String(signatura || '').trim();
+            if (!sigOriginal.toUpperCase().startsWith('HG')) {
+                mostrarModalMensajes(
+                    `Recuerda que los libros que se encuentran en las salas comienzan por HG.\n\nSignatura: ${sigOriginal}.\n\nEste ejemplar está en depósito o fondo especial. Pregunta en el mostrador al personal de biblioteca para solicitarlo.`
+                );
+                return;
+            }
+            abrirModalLocalizador(sigOriginal, titulo);
+        }
+
+        async function cargarDatos() {
+            if (!datosGrado) {
+                const response = await fetch(`grado${gradoId}.json?v=1`);
+                if (!response.ok) { throw new Error(`No se pudo cargar el fichero grado${gradoId}.json`); }
+                datosGrado = await response.json();
+            }
+            return datosGrado;
+        }
+
+        async function cargarGuias() {
+            if (!datosGuias) {
+                try {
+                    const response = await fetch(`guiadocente${gradoId}.json?v=1`);
+                    if (!response.ok) { throw new Error(`No se pudo cargar guiadocente${gradoId}.json`); }
+                    datosGuias = await response.json();
+                } catch (error) {
+                    console.error('Error al cargar las guías:', error);
+                    datosGuias = [];
+                }
+            }
+            return datosGuias;
+        }
+
+        function cambiarCurso(numCurso) {
+            cursoActual = numCurso;
+            document.querySelectorAll('.btn-curso').forEach(btn => {
+                const activo = parseInt(btn.getAttribute('data-curso'), 10) === numCurso;
+                btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+                btn.className = activo
+                    ? 'btn-curso font-mono text-xs px-4 py-2 border border-stone-900 bg-stone-900 text-stone-100 transition-colors'
+                    : 'btn-curso font-mono text-xs px-4 py-2 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors';
+            });
+            actualizarAsignaturas();
+        }
+
+        function cambiarTrimestre(numTrimestre) {
+            trimestreActual = numTrimestre;
+            document.querySelectorAll('.btn-trimestre').forEach(btn => {
+                const activo = parseInt(btn.getAttribute('data-trimestre'), 10) === numTrimestre;
+                btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+                btn.className = activo
+                    ? 'btn-trimestre font-mono text-xs px-4 py-2 border border-stone-900 bg-stone-900 text-stone-100 transition-colors'
+                    : 'btn-trimestre font-mono text-xs px-4 py-2 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors';
+            });
+            actualizarAsignaturas();
+        }
+
+        function cambiarCaracter(filtro) {
+            caracterFiltro = filtro;
+            document.querySelectorAll('.btn-caracter').forEach(btn => {
+                const activo = btn.getAttribute('data-caracter') === filtro;
+                btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+                btn.className = activo
+                    ? 'btn-caracter font-mono text-[11px] px-3 py-1.5 border border-stone-900 bg-stone-900 text-stone-100 transition-colors uppercase tracking-wider'
+                    : 'btn-caracter font-mono text-[11px] px-3 py-1.5 border border-stone-300 bg-white text-stone-700 hover:border-stone-900 hover:text-stone-900 transition-colors uppercase tracking-wider';
+            });
+            actualizarAsignaturas();
+        }
+
+        const normalizarNombre = texto => {
+            if (!texto) return '';
+            return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+        };
+
+        async function actualizarAsignaturas() {
+            const tbody = document.getElementById('tablaAsignaturasCuerpo');
+            const listaMovil = document.getElementById('listaAsignaturasMovil');
+
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center py-12 text-stone-500 font-mono text-xs uppercase tracking-widest"><span class="inline-flex items-center gap-2">${SVG_SPINNER}<span>Cargando asignaturas...</span></span></td></tr>`;
+            listaMovil.innerHTML = `<div class="bg-stone-50 border border-stone-200 p-8 text-center text-stone-500 font-mono text-xs uppercase tracking-widest"><span class="inline-flex items-center gap-2">${SVG_SPINNER}<span>Cargando asignaturas...</span></span></div>`;
+
+            try {
+                const [data, guiasData] = await Promise.all([cargarDatos(), cargarGuias()]);
+
+                const codigoGrado = parseInt(`${gradoId}${cursoActual}${trimestreActual}`, 10);
+                const codigoAnual = parseInt(`${gradoId}${cursoActual}0`, 10);
+                const nombresCurso = ['PRIMER CURSO', 'SEGUNDO CURSO', 'TERCER CURSO', 'CUARTO CURSO'];
+                const nombresTrimestre = ['Primer Semestre', 'Segundo Semestre'];
+
+                document.getElementById('titleCursoText').innerText = nombresCurso[cursoActual - 1] || `${cursoActual}º CURSO`;
+                document.getElementById('titleTrimestreText').innerText = nombresTrimestre[trimestreActual - 1] || `${trimestreActual}º Semestre`;
+
+                // Conteo de textos por asignatura en este curso/semestre
+                const conteoTextos = new Map();
+                data.forEach(item => {
+                    const g = Number(item.GRADO);
+                    if (g === codigoGrado || (trimestreActual === 2 && g === codigoAnual)) {
+                        const k = normalizarNombre(item.ASIGNATURA);
+                        conteoTextos.set(k, (conteoTextos.get(k) || 0) + 1);
+                    }
+                });
+
+                // Lista oficial de asignaturas del semestre desde guiadocente{g}.json
+                let asignaturasSemestre = guiasData.filter(g => {
+                    const cg = Number(g.GRADO);
+                    return cg === codigoGrado || (trimestreActual === 2 && cg === codigoAnual);
+                });
+
+                // Fallback si guiadocente{g}.json no existiera
+                if (asignaturasSemestre.length === 0) {
+                    const vistas = new Set();
+                    data.filter(item => Number(item.GRADO) === codigoGrado).forEach(item => {
+                        const nombre = (item.ASIGNATURA || '').trim();
+                        if (nombre && !vistas.has(nombre)) {
+                            vistas.add(nombre);
+                            asignaturasSemestre.push({
+                                GRADO: codigoGrado,
+                                Asignatura: nombre,
+                                Creditos: 6,
+                                Caracter: cursoActual === 1 ? 'Formación Básica' : 'Obligatoria',
+                                url: URL_GUIA_FALLBACK
+                            });
+                        }
+                    });
+                }
+
+                // Aplicar filtro de carácter y buscador
+                const textoBusqueda = normalizarNombre(document.getElementById('inputFiltroAsignatura')?.value || '');
+                asignaturasSemestre = asignaturasSemestre.filter(a => {
+                    const car = normalizarNombre(a.Caracter || '');
+                    if (caracterFiltro === 'obligatorias' && car === 'optativa') return false;
+                    if (caracterFiltro === 'optativas' && car !== 'optativa') return false;
+                    if (textoBusqueda && !normalizarNombre(a.Asignatura).includes(textoBusqueda)) return false;
+                    return true;
+                });
+
+                tbody.innerHTML = '';
+                listaMovil.innerHTML = '';
+
+                if (asignaturasSemestre.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-12 text-stone-500 font-mono text-xs uppercase tracking-widest">No hay asignaturas que coincidan con el filtro seleccionado.</td></tr>';
+                    listaMovil.innerHTML = '<div class="bg-stone-50 border border-stone-200 p-8 text-center text-stone-500 font-mono text-xs uppercase tracking-widest">No hay asignaturas que coincidan con el filtro seleccionado.</div>';
+                    return;
+                }
+
+                asignaturasSemestre.forEach(asigObj => {
+                    const nombreAsignatura = asigObj.Asignatura;
+                    const creditosTexto = String(asigObj.Creditos ?? 6);
+                    const caracterTexto = asigObj.Caracter || (cursoActual === 1 ? 'Formación Básica' : 'Obligatoria');
+                    const urlGuiaDocente = sanitizarUrlExterna(asigObj.url, URL_GUIA_FALLBACK);
+                    const numTextos = conteoTextos.get(normalizarNombre(nombreAsignatura)) || 0;
+                    const codGradoAsig = Number(asigObj.GRADO) || codigoGrado;
+
+                    // 1. Fila tabla escritorio
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-b border-stone-200 hover:bg-stone-100 transition-colors';
+
+                    const tdAsig = document.createElement('td');
+                    tdAsig.className = 'py-4 px-4 font-serif text-lg text-stone-800';
+                    const aLink = document.createElement('a');
+                    aLink.className = 'hover:text-sand transition-colors font-medium inline-flex items-center gap-2';
+                    aLink.target = '_blank';
+                    aLink.rel = 'noopener noreferrer';
+                    aLink.href = urlGuiaDocente;
+                    aLink.innerHTML = `${SVG_EXTERNAL}<span>${escapeHTML(nombreAsignatura)}</span>`;
+                    tdAsig.appendChild(aLink);
+
+                    const tdCred = document.createElement('td');
+                    tdCred.className = 'py-4 px-4 text-center font-mono text-sm text-stone-600';
+                    tdCred.textContent = creditosTexto;
+
+                    const tdCaract = document.createElement('td');
+                    tdCaract.className = 'py-4 px-4 text-sm text-stone-600';
+                    tdCaract.textContent = caracterTexto;
+
+                    const tdBib = document.createElement('td');
+                    tdBib.className = 'py-4 px-4 text-center';
+                    const btnBibDesktop = document.createElement('button');
+                    btnBibDesktop.type = 'button';
+                    btnBibDesktop.className = numTextos > 0
+                        ? 'inline-flex items-center justify-center gap-2 bg-stone-900 text-stone-100 px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-sand hover:text-stone-900 transition-all'
+                        : 'inline-flex items-center justify-center gap-2 border border-stone-300 text-stone-500 px-4 py-2 font-mono text-xs uppercase tracking-widest hover:border-stone-800 hover:text-stone-800 transition-all';
+                    btnBibDesktop.innerHTML = numTextos > 0
+                        ? `${SVG_BOOK}<span>Textos (${numTextos})</span>`
+                        : `${SVG_BOOK}<span>Textos</span>`;
+                    btnBibDesktop.addEventListener('click', function () {
+                        abrirModalBibliografia(nombreAsignatura, codGradoAsig, this);
+                    });
+                    tdBib.appendChild(btnBibDesktop);
+
+                    tr.appendChild(tdAsig);
+                    tr.appendChild(tdCred);
+                    tr.appendChild(tdCaract);
+                    tr.appendChild(tdBib);
+                    tbody.appendChild(tr);
+
+                    // 2. Tarjeta móvil (< md)
+                    const card = document.createElement('article');
+                    card.className = 'bg-stone-50 border border-stone-200 p-4 rounded-sm flex flex-col gap-3 shadow-sm';
+
+                    const metaRow = document.createElement('div');
+                    metaRow.className = 'flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-widest text-stone-600';
+                    metaRow.innerHTML = `<span class="px-2 py-0.5 bg-stone-200/80 text-stone-800">${escapeHTML(caracterTexto)}</span><span>${escapeHTML(creditosTexto)} Créditos</span>`;
+
+                    const aLinkMovil = document.createElement('a');
+                    aLinkMovil.href = urlGuiaDocente;
+                    aLinkMovil.target = '_blank';
+                    aLinkMovil.rel = 'noopener noreferrer';
+                    aLinkMovil.className = 'font-serif text-xl text-stone-900 hover:text-sand transition-colors font-medium inline-flex items-start justify-between gap-2';
+                    aLinkMovil.innerHTML = `<span>${escapeHTML(nombreAsignatura)}</span><span class="mt-1 shrink-0">${SVG_EXTERNAL}</span>`;
+
+                    const btnBibMovil = document.createElement('button');
+                    btnBibMovil.type = 'button';
+                    btnBibMovil.className = numTextos > 0
+                        ? 'w-full inline-flex items-center justify-center gap-2 bg-stone-900 text-stone-100 px-4 py-3 font-mono text-xs uppercase tracking-widest hover:bg-sand hover:text-stone-900 transition-colors'
+                        : 'w-full inline-flex items-center justify-center gap-2 border border-stone-300 text-stone-600 px-4 py-3 font-mono text-xs uppercase tracking-widest hover:border-stone-900 hover:text-stone-900 transition-colors';
+                    btnBibMovil.innerHTML = numTextos > 0
+                        ? `${SVG_BOOK}<span>Ver textos recomendados (${numTextos})</span>`
+                        : `${SVG_BOOK}<span>Ver textos recomendados</span>`;
+                    btnBibMovil.addEventListener('click', function () {
+                        abrirModalBibliografia(nombreAsignatura, codGradoAsig, this);
+                    });
+
+                    card.appendChild(metaRow);
+                    card.appendChild(aLinkMovil);
+                    card.appendChild(btnBibMovil);
+                    listaMovil.appendChild(card);
+                });
+            } catch (error) {
+                console.error('Error al cargar asignaturas:', error);
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center py-12 text-red-700 font-mono text-xs uppercase tracking-widest">Error al cargar datos del servidor.</td></tr>';
+                listaMovil.innerHTML = '<div class="bg-stone-50 border border-red-300 p-8 text-center text-red-700 font-mono text-xs uppercase tracking-widest">Error al cargar datos del servidor.</div>';
+            }
+        }
+
+        async function abrirModalBibliografia(nombreAsignatura, codigoGrado, btnElement) {
+            let textoOriginalBtn = '';
+            if (btnElement) {
+                textoOriginalBtn = btnElement.innerHTML;
+                btnElement.disabled = true;
+                btnElement.innerHTML = `${SVG_SPINNER}<span>Buscando...</span>`;
+            }
+
+            const modal = document.getElementById('modalBibliografia');
+            const tituloModal = document.getElementById('modalTitulo');
+            const contenedorLista = document.getElementById('modalListaCuerpo');
+            const modalContent = modal.querySelector('.modal-content');
+
+            tituloModal.innerText = nombreAsignatura;
+            contenedorLista.innerHTML = `
+                <div class="bg-stone-200/80 border-l-4 border-sand p-4 sm:p-6 mb-6 flex items-center gap-4 animate-pulse shadow-sm">
+                    <span class="text-sand">${SVG_BOOK}</span>
+                    <div>
+                        <p class="font-mono text-xs font-bold text-stone-900 uppercase tracking-widest">Realizando búsqueda de bibliografía</p>
+                        <p class="font-sans text-xs text-stone-600 mt-0.5">Consultando registros y comprobando disponibilidad física en la sala...</p>
+                    </div>
+                </div>
+                <div class="text-center py-12 flex flex-col items-center justify-center gap-3">
+                    <span class="text-sand">${SVG_SPINNER}</span>
+                    <p class="font-mono text-xs text-stone-700 uppercase tracking-widest font-semibold">Procesando textos recomendados para:</p>
+                    <p class="font-serif text-xl text-stone-800">${escapeHTML(nombreAsignatura)}</p>
+                </div>`;
+
+            modal.classList.add('modal-active');
+            modalContent.classList.add('modal-content-active');
+            actualizarBloqueoScroll();
+
+            try {
+                const data = await cargarDatos();
+                const normTarget = normalizarNombre(nombreAsignatura);
+                const items = data.filter(item =>
+                    item.ASIGNATURA &&
+                    normalizarNombre(item.ASIGNATURA) === normTarget &&
+                    (codigoGrado ? Number(item.GRADO) === Number(codigoGrado) : true)
+                );
+
+                contenedorLista.innerHTML = '';
+
+                if (items.length === 0) {
+                    contenedorLista.innerHTML = '<div class="text-center py-16 text-stone-500 font-mono text-xs uppercase tracking-widest">No constan textos recomendados en la guía docente para esta materia.</div>';
+                    return;
+                }
+
+                items.forEach(item => {
+                    const divItem = document.createElement('div');
+                    divItem.className = 'bg-stone-50 p-4 sm:p-6 md:p-8 border border-stone-200 shadow-sm hover:border-stone-400 transition-colors mb-4 rounded-sm';
+
+                    const textoCompleto = item['Texto completo de la obra donde se extrae la información'] || '';
+                    const titulo = item['Obra/Título'] || '';
+                    const autor = item['AUTOR'] || '';
+
+                    let textoSeguroHTML = escapeHTML(textoCompleto);
+                    if (titulo) {
+                        const safeTitulo = escapeHTML(titulo);
+                        if (textoSeguroHTML.includes(safeTitulo)) {
+                            textoSeguroHTML = textoSeguroHTML.replace(safeTitulo, `<strong class="text-stone-900 font-semibold">${safeTitulo}</strong>`);
+                        }
+                    }
+
+                    const terminoBusqueda = autor ? `${autor.trim()} "${titulo.trim()}"` : `"${titulo.trim()}"`;
+                    const urlBusqueda = `https://absysweb.cpd.uniovi.es/cgi-bin/abnetopac?ACC=DOSEARCH&xsqf01=${encodeURIComponent(terminoBusqueda)}`;
+
+                    const titleDiv = document.createElement('div');
+                    titleDiv.className = 'font-serif text-base sm:text-lg text-stone-700 leading-relaxed mb-4';
+                    titleDiv.innerHTML = textoSeguroHTML;
+                    divItem.appendChild(titleDiv);
+
+                    const dynamicContainer = document.createElement('div');
+                    dynamicContainer.innerHTML = `<div class="text-stone-400 font-mono text-[10px] uppercase tracking-widest inline-flex items-center gap-1.5">${SVG_SPINNER}<span>Comprobando sala...</span></div>`;
+                    divItem.appendChild(dynamicContainer);
+                    contenedorLista.appendChild(divItem);
+
+                    const promesaDisponibilidad = Array.isArray(item.disponibilidad)
+                        ? Promise.resolve(item.disponibilidad)
+                        : (titulo ? buscarEnBiblioteca(titulo) : Promise.resolve([]));
+
+                    promesaDisponibilidad.then(coincidencias => {
+                        const coincidenciasFiltradas = (Array.isArray(coincidencias) ? coincidencias : []).filter(c => {
+                            const sig = String(c?.signatura || '').trim().toUpperCase();
+                            return sig !== '' && !sig.startsWith('EXP');
+                        });
+
+                        let html = '';
+                        if (coincidenciasFiltradas.length > 0) {
+                            const totalEjemplares = coincidenciasFiltradas.reduce((sum, c) => sum + (Number(c.ejemplares) || 1), 0);
+                            html += `
+                                <div class="bg-emerald-50/70 border-l-2 border-emerald-500 p-3.5 sm:p-4 mb-4">
+                                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 text-sm text-stone-800 gap-2">
+                                        <span class="font-medium inline-flex items-center gap-2">
+                                            <svg aria-hidden="true" class="w-4 h-4 text-emerald-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                            <span>Disponible en esta biblioteca</span>
+                                        </span>
+                                        <span class="font-mono text-[10px] text-emerald-800 bg-emerald-100 px-2 py-1 rounded-sm uppercase tracking-widest w-max">${totalEjemplares} ejemplar${totalEjemplares === 1 ? '' : 'es'}</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 mt-2">`;
+
+                            coincidenciasFiltradas.forEach(c => {
+                                const safeSig = escapeHTML(c.signatura || '');
+                                const safeTit = escapeHTML(c.titulo || '');
+                                const safeEj = Number(c.ejemplares) || 1;
+                                html += `
+                                    <button type="button" class="btn-localizar-sig inline-flex items-center bg-stone-900 text-sand px-3 py-2 font-mono text-[11px] uppercase tracking-wider hover:bg-sand hover:text-stone-900 transition-colors gap-1.5" data-signatura="${safeSig}" data-titulo="${safeTit}" title="Haz clic para abrir el plano de ubicación">
+                                        ${SVG_PIN}
+                                        <span>${safeSig}</span>
+                                        <span class="bg-stone-100 text-stone-900 px-1.5 py-0.5 ml-1 font-bold">${safeEj}</span>
+                                    </button>`;
+                            });
+                            html += `</div></div>`;
+                        } else {
+                            html += `
+                                <div class="bg-stone-100 border-l-2 border-stone-400 p-3.5 sm:p-4 mb-4 text-sm text-stone-600">
+                                    Sin ejemplares físicos registrados en esta sala.
+                                </div>`;
+                        }
+
+                        html += `
+                            <a href="${escapeHTML(urlBusqueda)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-stone-600 hover:text-stone-900 transition-colors border-b border-transparent hover:border-stone-900 pb-0.5 mt-1">
+                                <span>Ver disponibilidad global (Catálogo) ↗</span>
+                            </a>`;
+
+                        dynamicContainer.innerHTML = html;
+                    }).catch(() => {
+                        dynamicContainer.innerHTML = '<div class="text-red-700 font-mono text-[10px] uppercase tracking-widest">Error al buscar disponibilidad.</div>';
+                    });
+                });
+            } catch (error) {
+                console.error('Error:', error);
+                contenedorLista.innerHTML = '<div class="text-center py-16 text-red-700 font-mono text-xs uppercase tracking-widest">Error de sistema.</div>';
+            } finally {
+                if (btnElement) {
+                    btnElement.disabled = false;
+                    btnElement.innerHTML = textoOriginalBtn;
+                }
+            }
+        }
+
+        function cerrarModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            const modalContent = modal.querySelector('.modal-content');
+            modal.classList.remove('modal-active');
+            if (modalContent) modalContent.classList.remove('modal-content-active');
+            actualizarBloqueoScroll();
+        }
+
+        function mostrarModalMensajes(mensaje) {
+            document.getElementById('modalMessageText').innerText = mensaje;
+            const alertModal = document.getElementById('customModalMensajes');
+            const content = alertModal.querySelector('.modal-content');
+            alertModal.classList.add('modal-active');
+            content.classList.add('modal-content-active');
+            actualizarBloqueoScroll();
+        }
+
+        function cerrarModalMensajes() {
+            const alertModal = document.getElementById('customModalMensajes');
+            const content = alertModal.querySelector('.modal-content');
+            alertModal.classList.remove('modal-active');
+            content.classList.remove('modal-content-active');
+            actualizarBloqueoScroll();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.title = `${INFO_GRADO.nombre} · Biblioteca de Humanidades`;
+            const h1 = document.getElementById('tituloGrado');
+            if (h1) h1.textContent = INFO_GRADO.nombre;
+
+            const modalListaCuerpo = document.getElementById('modalListaCuerpo');
+            if (modalListaCuerpo) {
+                modalListaCuerpo.addEventListener('click', e => {
+                    const btn = e.target.closest('.btn-localizar-sig');
+                    if (!btn) return;
+                    localizarLibroDirecto(btn.dataset.signatura || '', btn.dataset.titulo || '');
+                });
+            }
+
+            const iframe = document.getElementById('iframeLocalizador');
+            if (iframe) {
+                iframe.addEventListener('load', ocultarLoaderIframe);
+            }
+
+            actualizarAsignaturas();
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                if (document.getElementById('customModalMensajes')?.classList.contains('modal-active')) {
+                    cerrarModalMensajes();
+                } else if (document.getElementById('modalLocalizador')?.classList.contains('modal-active')) {
+                    cerrarModalLocalizador();
+                } else if (document.getElementById('modalBibliografia')?.classList.contains('modal-active')) {
+                    cerrarModal('modalBibliografia');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
