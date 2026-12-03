@@ -182,44 +182,47 @@ def marcapaginas(modo):
     texto_centrado(d, y, "Encuéntralo en el plano de la sala",
                    ajustar(d, "Encuéntralo en el plano de la sala", SERIF_I, pt(8.2), W - 2 * m), P["tinta_suave"])
     y += mm(5.4)
-    f_item = _fuente(SANS, pt(6.6))
-    for item in ("Plano interactivo de estanterías", "Bibliografía de tu grado", "Asistente bibliográfico IA"):
-        f_it = ajustar(d, item, SANS, pt(6.6), W - 2 * m - mm(4)) if d.textlength(item, font=f_item) > W - 2 * m - mm(4) else f_item
+    f_item = _fuente(SANS, pt(6.8))
+    for item in ("Plano interactivo", "Bibliografía de tu grado", "Asistente bibliográfico"):
+        f_it = ajustar(d, item, SANS, pt(6.8), W - 2 * m - mm(4)) if d.textlength(item, font=f_item) > W - 2 * m - mm(4) else f_item
         cx, cy = m + mm(1.2), y + mm(1.35)
         r = mm(0.75)
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=P["acento"])
         d.text((m + mm(3.4), y), item, font=f_it, fill=P["tinta"])
         y += mm(3.6)
 
-    # ---- Fecha de devolución
+    # ---- Fecha de devolución (3 recuadros: día, mes y año de 2 dígitos)
     y += mm(2.2)
     caja = (m - mm(0.5), y, W - m + mm(0.5), y + mm(18.5))
     d.rounded_rectangle(caja, radius=mm(2), fill=P["caja_fondo"], outline=P["acento"], width=mm(0.45))
     texto_centrado(d, y + mm(2), "FECHA DE DEVOLUCIÓN", _fuente(SANS_B, pt(6.4)), P["tinta"], espaciado=mm(0.25))
-    # casillas  __ / __ / ____
+    # casillas  [   ] / [   ] / [   ]
     f_bar = _fuente(SANS_B, pt(13))
-    yb = y + mm(6.5)
-    hb = mm(7)
-    grupos = [2, 2, 4]
-    cel = mm(4.1)
-    sep = mm(3.4)
-    total = sum(grupos) * cel + sep * 2
+    yb = y + mm(6.2)
+    hb = mm(7.4)
+    ancho_cas = mm(9.8)
+    sep = mm(3.8)
+    total = 3 * ancho_cas + 2 * sep
     x = (W - total) / 2
     centros = []
-    for gi, g in enumerate(grupos):
-        inicio = x
-        for _ in range(g):
-            d.rectangle((x, yb, x + cel - mm(0.6), yb + hb), fill="white", outline=P["tinta_suave"], width=mm(0.25))
-            x += cel
-        centros.append((inicio + x - mm(0.6)) / 2)
+    for gi in range(3):
+        d.rounded_rectangle(
+            (x, yb, x + ancho_cas, yb + hb),
+            radius=mm(0.9),
+            fill="white",
+            outline=P["tinta_suave"],
+            width=mm(0.3),
+        )
+        centros.append(x + ancho_cas / 2)
+        x += ancho_cas
         if gi < 2:
             bb = d.textbbox((0, 0), "/", font=f_bar)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            d.text((x - mm(0.6) + (sep + mm(0.6) - tw) / 2 - bb[0], yb + (hb - th) / 2 - bb[1]), "/", font=f_bar, fill=P["tinta"])
+            d.text((x + (sep - tw) / 2 - bb[0], yb + (hb - th) / 2 - bb[1]), "/", font=f_bar, fill=P["tinta"])
             x += sep
-    f_lab = _fuente(SANS, pt(4.6))
+    f_lab = _fuente(SANS, pt(4.8))
     for etiqueta, cx in zip(("DÍA", "MES", "AÑO"), centros):
-        d.text((cx - d.textlength(etiqueta, font=f_lab) / 2, yb + hb + mm(1.2)), etiqueta, font=f_lab, fill=P["tinta_suave"])
+        d.text((cx - d.textlength(etiqueta, font=f_lab) / 2, yb + hb + mm(1.1)), etiqueta, font=f_lab, fill=P["tinta_suave"])
     y = caja[3]
 
     # ---- Código QR
