@@ -890,9 +890,40 @@
             terminosEN: estado.terminosEN
         };
 
+        // Detección directa de signatura (ej. "hg820/trev", "HG946", "L820-5228")
+        const matchSigDirecta = textoOriginal.match(/\b((?:HG|HR|HI|HT|HE|HMONT|HMSR|AC|F|H|L)\s*\d[^\s,;]*)/i);
+        const sigNormBuscada = matchSigDirecta ? limpiarTexto(matchSigDirecta[1]) : '';
+
         // Evaluar cada libro del catálogo con criterio bibliotecario
         const candidatos = [];
-        if (grupos.length > 0) {
+        if (sigNormBuscada && !esRefinamiento) {
+            for (let i = 0; i < db.libros.length; i++) {
+                const libro = db.libros[i];
+                if (estado.filtros.soloHG && !libro._esHG) continue;
+                if (estado.filtros.anioDesde && (!libro._anio || libro._anio < estado.filtros.anioDesde)) continue;
+                if (estado.filtros.anioHasta && (!libro._anio || libro._anio > estado.filtros.anioHasta)) continue;
+
+                const sNorm = libro._sNorm || limpiarTexto(libro.signatura);
+                if (sNorm && sNorm.includes(sigNormBuscada)) {
+                    const exacta = sNorm === sigNormBuscada;
+                    const prefijo = sNorm.startsWith(sigNormBuscada);
+                    candidatos.push({
+                        libro,
+                        evalRes: {
+                            cubiertos: Math.max(1, grupos.length),
+                            aciertosDirectos: Math.max(1, grupos.length),
+                            aciertosPersonaAutor: 0,
+                            puntos: exacta ? 500 : (prefijo ? 350 : 220),
+                            enGrado: db.indiceGrado && db.indiceGrado.has(libro._tNorm) ? 1 : 0,
+                            esHGCompleto: libro._esHGCompleto ? 1 : 0,
+                            anio: libro._anio || 0
+                        }
+                    });
+                }
+            }
+        }
+
+        if (candidatos.length === 0 && grupos.length > 0) {
             for (let i = 0; i < db.libros.length; i++) {
                 const libro = db.libros[i];
                 if (estado.filtros.soloHG && !libro._esHG) continue;
@@ -924,8 +955,15 @@
             const clave = global.normalizarClave ? global.normalizarClave(libro.titulo) : libro._tNorm;
             if (estado.excluidos.has(clave)) continue;
 
+            const sig = String(libro.signatura || '').trim();
+            const sigKey = sig.toLowerCase();
+            const cant = Math.max(1, parseInt(libro.ejemplares, 10) || 1);
+
             if (!agrupados.has(clave)) {
+                if (agrupados.size >= 40) continue;
                 const asigs = db.indiceGrado.get(libro._tNorm);
+                const ejPorSig = {};
+                if (sig) ejPorSig[sigKey] = cant;
                 agrupados.set(clave, {
                     titulo: libro.titulo || 'Sin título',
                     autor: libro.autor || 'Sin autor',
@@ -933,18 +971,22 @@
                     materia: asigs
                         ? `Bibliografía de Grado (${Array.from(asigs)[0]})`
                         : (libro._esHG ? 'Libre Acceso en Sala' : 'Catálogo Humanidades'),
-                    signaturas: [libro.signatura],
+                    signaturas: sig ? [sig] : [],
+                    ejemplaresPorSignatura: ejPorSig,
+                    ejemplaresTotal: cant,
                     coincidenciasKeywords: `${evalRes.cubiertos}/${grupos.length}`,
                     enGrado: Boolean(asigs)
                 });
             } else {
                 const existente = agrupados.get(clave);
-                if (libro.signatura && !existente.signaturas.some(s => s.toLowerCase() === libro.signatura.toLowerCase())) {
-                    existente.signaturas.push(libro.signatura);
+                existente.ejemplaresTotal += cant;
+                if (sig) {
+                    if (!existente.signaturas.some(s => s.toLowerCase() === sigKey)) {
+                        existente.signaturas.push(sig);
+                    }
+                    existente.ejemplaresPorSignatura[sigKey] = (existente.ejemplaresPorSignatura[sigKey] || 0) + cant;
                 }
             }
-
-            if (agrupados.size >= 40) break;
         }
 
         const agrupadosTodos = Array.from(agrupados.values());
