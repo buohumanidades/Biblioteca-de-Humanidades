@@ -792,9 +792,10 @@
       <div class="brand">
         <h1>Fusión y Sincronización de Catálogo (TXT → libros.json → libros1..N.json)</h1>
         <p>
-          Fusiona <strong>codbarras.txt</strong> y <strong>signatura.txt</strong> en <strong>libros.json</strong>
-          (<span class="mono">{Autor, titulo, fecha, signatura, cbarras}</span>) y crea o sincroniza
-          <strong>libros1.json, libros2.json…</strong> (altas en el último fichero y bajas eliminadas) respetando el límite de 10 MB.
+          1) Unifica <strong>codbarras.txt</strong> y <strong>signatura.txt</strong> en <strong>libros.json</strong>
+          (<span class="mono">{Autor, titulo, fecha, signatura, cbarras}</span>).
+          2) Busca cada <strong>cbarras</strong> en <strong>libros1..N.json</strong>: si existe no toca nada; si no existe lo añade al último fichero.
+          3) Elimina de <strong>libros1..N.json</strong> los <strong>cbarras</strong> que ya no están en el fichero unificado.
         </p>
       </div>
       <div id="modeBadge" class="mode-badge" title="Disponibilidad de escritura directa en carpeta">
@@ -881,8 +882,8 @@
 
       <div class="options-grid">
         <div class="field-group">
-          <label for="maxSizeMb">Tamaño máximo por fichero librosN.json (MB)</label>
-          <input id="maxSizeMb" type="number" min="0.5" max="100" step="0.5" value="10" />
+          <label for="maxSizeMb">Tamaño máximo al añadir al último librosN.json (MB)</label>
+          <input id="maxSizeMb" type="number" min="0.5" max="100" step="0.5" value="11" />
         </div>
         <div class="field-group">
           <label for="txtEncoding">Codificación de codbarras.txt y signatura.txt</label>
@@ -2057,9 +2058,10 @@
               await yieldToUI();
             }
           } else {
-            // --- MODO SINCRONIZACIÓN CON libros1.json, libros2.json, ... EXISTENTES ---
-            // Leer todos los libros1..N.json e indexar sus registros
-            const existingWrappersByKey = new Map(); // "${sigKey}\x1f${barKey}" -> [wrapper]
+            // --- MODO SINCRONIZACIÓN POR cbarras CON libros1.json, libros2.json, ... EXISTENTES ---
+            // Paso 1: Leer libros1..N.json e indexar sus registros por cbarras (y por clave de respaldo si algún cbarras estuviera vacío)
+            const existingByCbarras = new Map(); // barKey (no vacío) -> [wrapper]
+            const existingEmptyBar = new Map();  // fallback para registros sin cbarras: "${sigKey}\x1f${nAutor}\x1f${nTitulo}" -> [wrapper]
 
             for (let i = 0; i < state.jsonFiles.length; i++) {
               const jf = state.jsonFiles[i];
@@ -2077,7 +2079,6 @@
               }
 
               totalJsonInitial += parsed.length;
-              const isLast = i === state.jsonFiles.length - 1;
 
               const entry = {
                 isMaster: false,
@@ -2088,9 +2089,9 @@
                 addedCount: 0,
                 removedCount: 0,
                 initialBytes: jf.file.size,
-                currentBytes: isLast ? computeTotalArrayBytes(parsed, prettyJson) : jf.file.size,
+                currentBytes: jf.file.size,
                 records: parsed,
-                keepFlags: new Uint8Array(parsed.length), // 1 = se mantiene en libros.json, 0 = eliminar
+                keepFlags: new Uint8Array(parsed.length), // 1 = cbarras encontrado en libros.json (se conserva), 0 = eliminar
                 status: 'unchanged',
                 savedToDisk: false
               };
@@ -2099,9 +2100,7 @@
               for (let rIdx = 0; rIdx < parsed.length; rIdx++) {
                 const fields = extractExistingJsonFields(parsed[rIdx]);
                 if (!fields) continue;
-                const sigKey = normExactKey(fields.signatura, caseInsensitive);
                 const barKey = normExactKey(fields.cbarras, caseInsensitive);
-                const bucketKey = `${sigKey}\x1f${barKey}`;
 
                 const wrapper = {
                   entry,
@@ -2111,66 +2110,73 @@
                   normTitulo: normCompareText(fields.titulo),
                   matched: false
                 };
-                let arr = existingWrappersByKey.get(bucketKey);
-                if (!arr) {
-                  arr = [wrapper];
-                  existingWrappersByKey.set(bucketKey, arr);
+
+                if (barKey) {
+                  let arr = existingByCbarras.get(barKey);
+                  if (!arr) {
+                    arr = [wrapper];
+                    existingByCbarras.set(barKey, arr);
+                  } else {
+                    arr.push(wrapper);
+                  }
                 } else {
-                  arr.push(wrapper);
+                  const sigKey = normExactKey(fields.signatura, caseInsensitive);
+                  const fbKey = `${sigKey}\x1f${wrapper.normAutor}\x1f${wrapper.normTitulo}`;
+                  let arr = existingEmptyBar.get(fbKey);
+                  if (!arr) {
+                    arr = [wrapper];
+                    existingEmptyBar.set(fbKey, arr);
+                  } else {
+                    arr.push(wrapper);
+                  }
                 }
               }
             }
 
-            // Emparejar libros.json contra los registros de libros1..N.json
-            // Soporta tanto ejemplares múltiples con distinto cbarras como volúmenes facticios (mismo sig+cbarras)
-            // y preserva los títulos ya enriquecidos en libros1..N.json por 5_sustituir_titulos.html.
-            setProgress(76, 'Comprobando libros de libros.json frente a libros1..N.json…');
+            // Paso 2: Comprobar cada libro del fichero unificado (libros.json) por cbarras en libros1..N.json.
+            //   - Si el cbarras existe en libros1..N.json -> se conserva intacto (no realiza nada).
+            //   - Si el cbarras NO existe -> queda marcado para añadirse al último fichero JSON.
+            //   - Si varios libros comparten cbarras (volúmenes facticios), se emparejan 1 a 1 dentro del mismo cbarras.
+            setProgress(76, 'Buscando cada cbarras de libros.json en libros1..N.json…');
             await yieldToUI();
 
-            const librosByBucket = new Map();
+            const librosByCbarras = new Map();
+            const librosEmptyBarIndices = [];
             for (let i = 0; i < librosRecords.length; i++) {
-              const rec = librosRecords[i];
-              const sigKey = normExactKey(rec.signatura, caseInsensitive);
-              const barKey = normExactKey(rec.cbarras, caseInsensitive);
-              const bucketKey = `${sigKey}\x1f${barKey}`;
-              let arr = librosByBucket.get(bucketKey);
-              if (!arr) {
-                arr = [i];
-                librosByBucket.set(bucketKey, arr);
+              const barKey = normExactKey(librosRecords[i].cbarras, caseInsensitive);
+              if (barKey) {
+                let arr = librosByCbarras.get(barKey);
+                if (!arr) {
+                  arr = [i];
+                  librosByCbarras.set(barKey, arr);
+                } else {
+                  arr.push(i);
+                }
               } else {
-                arr.push(i);
+                librosEmptyBarIndices.push(i);
               }
             }
 
             const librosMatchedFlags = new Uint8Array(librosRecords.length);
 
-            for (const [bucketKey, lIndices] of librosByBucket.entries()) {
-              const jCandidates = existingWrappersByKey.get(bucketKey);
+            for (const [barKey, lIndices] of librosByCbarras.entries()) {
+              const jCandidates = existingByCbarras.get(barKey);
               if (!jCandidates || jCandidates.length === 0) continue;
 
-              // Sub-pasada 1: Coincidencia exacta de autor + título + fecha dentro del mismo (signatura, cbarras)
-              for (let a = 0; a < lIndices.length; a++) {
-                const lIdx = lIndices[a];
-                const lRec = librosRecords[lIdx];
-                const nAutor = normCompareText(lRec.Autor);
-                const nTitulo = normCompareText(lRec.titulo);
-                for (let b = 0; b < jCandidates.length; b++) {
-                  const jw = jCandidates[b];
-                  if (jw.matched) continue;
-                  if (jw.normAutor === nAutor && jw.normTitulo === nTitulo && jw.fields.fecha === lRec.fecha) {
-                    jw.matched = true;
-                    jw.entry.keepFlags[jw.rIdx] = 1;
-                    librosMatchedFlags[lIdx] = 1;
-                    preservedExistingCount++;
-                    break;
-                  }
-                }
+              if (lIndices.length === 1 && jCandidates.length === 1) {
+                // Caso habitual (99,99 %): cbarras único -> coincidencia directa por cbarras sin alterar el registro existente
+                const jw = jCandidates[0];
+                jw.matched = true;
+                jw.entry.keepFlags[jw.rIdx] = 1;
+                librosMatchedFlags[lIndices[0]] = 1;
+                preservedExistingCount++;
+                continue;
               }
 
-              // Sub-pasada 2: Mismo autor y título coherente (p.ej. título ampliado por OPAC en libros1..N.json)
+              // Caso especial (volúmenes facticios con varias obras bajo el mismo cbarras):
+              // 1) Emparejar primero por autor + título coherente dentro del mismo cbarras
               for (let a = 0; a < lIndices.length; a++) {
                 const lIdx = lIndices[a];
-                if (librosMatchedFlags[lIdx]) continue;
                 const lRec = librosRecords[lIdx];
                 const nAutor = normCompareText(lRec.Autor);
                 for (let b = 0; b < jCandidates.length; b++) {
@@ -2186,32 +2192,89 @@
                 }
               }
 
-              // Sub-pasada 3: Mismo (signatura, cbarras no vacío) cuando es ejemplar único o título coherente
+              // 2) Emparejar los restantes 1 a 1 dentro del mismo cbarras
               for (let a = 0; a < lIndices.length; a++) {
                 const lIdx = lIndices[a];
                 if (librosMatchedFlags[lIdx]) continue;
-                const lRec = librosRecords[lIdx];
-                if (!lRec.cbarras) continue;
                 for (let b = 0; b < jCandidates.length; b++) {
                   const jw = jCandidates[b];
                   if (jw.matched) continue;
-                  if ((lIndices.length === 1 && jCandidates.length === 1) || titlesAreCoherent(lRec.titulo, jw.fields.titulo)) {
-                    jw.matched = true;
-                    jw.entry.keepFlags[jw.rIdx] = 1;
-                    librosMatchedFlags[lIdx] = 1;
-                    preservedExistingCount++;
-                    break;
-                  }
+                  jw.matched = true;
+                  jw.entry.keepFlags[jw.rIdx] = 1;
+                  librosMatchedFlags[lIdx] = 1;
+                  preservedExistingCount++;
+                  break;
                 }
               }
             }
 
-            // PASO A DE SINCRONIZACIÓN: Añadir los libros que están en libros.json y NO en libros1..N.json
-            // al último fichero (creando nuevos si supera MAX_BYTES)
-            setProgress(84, `Añadiendo altas nuevas al último fichero (límite ${maxMb} MB)…`);
+            // Respaldo solo si hubiera registros sin cbarras (evita cruzar vacíos entre sí)
+            for (const lIdx of librosEmptyBarIndices) {
+              const lRec = librosRecords[lIdx];
+              const sigKey = normExactKey(lRec.signatura, caseInsensitive);
+              const fbKey = `${sigKey}\x1f${normCompareText(lRec.Autor)}\x1f${normCompareText(lRec.titulo)}`;
+              const jCandidates = existingEmptyBar.get(fbKey);
+              if (!jCandidates) continue;
+              for (let b = 0; b < jCandidates.length; b++) {
+                const jw = jCandidates[b];
+                if (jw.matched) continue;
+                jw.matched = true;
+                jw.entry.keepFlags[jw.rIdx] = 1;
+                librosMatchedFlags[lIdx] = 1;
+                preservedExistingCount++;
+                break;
+              }
+            }
+
+            // Paso 3 (BAJAS): Eliminar de libros1..N.json los libros cuyo cbarras NO está en libros.json.
+            // Se aplica antes de añadir al último fichero para que el cálculo de tamaño del último fichero
+            // tenga en cuenta el espacio liberado por sus bajas y no cree un fichero extra innecesario.
+            setProgress(83, 'Eliminando de libros1..N.json los cbarras ausentes en libros.json…');
+            await yieldToUI();
+
+            for (const entry of jsonEntries) {
+              const origLen = entry.initialCount;
+              let removedHere = 0;
+
+              for (let rIdx = 0; rIdx < origLen; rIdx++) {
+                if (!entry.keepFlags[rIdx]) {
+                  removedHere++;
+                  const f = extractExistingJsonFields(entry.records[rIdx]);
+                  removedRecords.push({
+                    rec: {
+                      Autor: f ? f.autor : '',
+                      titulo: f ? f.titulo : '',
+                      fecha: f ? f.fecha : '',
+                      signatura: f ? f.signatura : '',
+                      cbarras: f ? f.cbarras : ''
+                    },
+                    file: entry.name
+                  });
+                }
+              }
+
+              if (removedHere > 0) {
+                const filtered = [];
+                for (let rIdx = 0; rIdx < origLen; rIdx++) {
+                  if (entry.keepFlags[rIdx]) {
+                    filtered.push(entry.records[rIdx]);
+                  }
+                }
+                entry.records = filtered;
+                entry.removedCount = removedHere;
+                entry.status = 'modified';
+              }
+              entry.keepFlags = null;
+            }
+
+            // Paso 4 (ALTAS): Añadir al último fichero JSON los libros cuyo cbarras NO estaba en libros1..N.json
+            // (creando un nuevo libros(N+1).json solo si el último fichero supera MAX_BYTES).
+            // Los ficheros previos (libros1..N-1.json) no se reequilibran ni se alteran si no tuvieron bajas.
+            setProgress(89, `Añadiendo altas nuevas al último fichero (límite ${maxMb} MB)…`);
             await yieldToUI();
 
             let activeEntry = jsonEntries[jsonEntries.length - 1];
+            activeEntry.currentBytes = computeTotalArrayBytes(activeEntry.records, prettyJson);
             let nextFileNum = activeEntry.num + 1;
 
             for (let i = 0; i < librosRecords.length; i++) {
@@ -2250,130 +2313,6 @@
                 activeEntry.status = 'modified';
               }
               addedRecords.push({ rec, file: activeEntry.name });
-            }
-
-            // PASO B DE SINCRONIZACIÓN: Comprobar qué libros de libros1..N.json NO están en libros.json
-            // y eliminarlos de libros1..N.json
-            setProgress(90, 'Eliminando de libros1..N.json los registros ausentes en libros.json…');
-            await yieldToUI();
-
-            for (const entry of jsonEntries) {
-              if (!entry.keepFlags) continue; // fichero recién creado en el Paso A: solo contiene altas válidas
-              const origLen = entry.initialCount;
-              let removedHere = 0;
-
-              for (let rIdx = 0; rIdx < origLen; rIdx++) {
-                if (!entry.keepFlags[rIdx]) {
-                  removedHere++;
-                  const f = extractExistingJsonFields(entry.records[rIdx]);
-                  removedRecords.push({
-                    rec: {
-                      Autor: f ? f.autor : '',
-                      titulo: f ? f.titulo : '',
-                      fecha: f ? f.fecha : '',
-                      signatura: f ? f.signatura : '',
-                      cbarras: f ? f.cbarras : ''
-                    },
-                    file: entry.name
-                  });
-                }
-              }
-
-              if (removedHere > 0) {
-                const filtered = [];
-                for (let rIdx = 0; rIdx < entry.records.length; rIdx++) {
-                  // Los registros con índice >= origLen fueron añadidos en el Paso A y se conservan siempre
-                  if (rIdx >= origLen || entry.keepFlags[rIdx]) {
-                    filtered.push(entry.records[rIdx]);
-                  }
-                }
-                entry.records = filtered;
-                entry.removedCount = removedHere;
-                if (entry.status === 'unchanged') {
-                  entry.status = 'modified';
-                }
-              }
-              entry.keepFlags = null;
-            }
-
-            // PASO C DE SEGURIDAD DE TAMAÑO: Si algún fichero previo superó MAX_BYTES
-            // (p. ej. tras haberse ampliado títulos desde el OPAC o cambiar formato a identado),
-            // mover los registros sobrantes al último fichero respetando siempre MAX_BYTES.
-            activeEntry = jsonEntries[jsonEntries.length - 1];
-            activeEntry.currentBytes = computeTotalArrayBytes(activeEntry.records, prettyJson);
-
-            for (let idx = 0; idx < jsonEntries.length; idx++) {
-              const entry = jsonEntries[idx];
-              if (entry.records.length <= 1) continue;
-              let entryBytes = computeTotalArrayBytes(entry.records, prettyJson);
-              if (entryBytes <= MAX_BYTES) continue;
-
-              const moved = [];
-              while (entry.records.length > 1 && entryBytes > MAX_BYTES) {
-                const popped = entry.records.pop();
-                const sPop = serializeSingleRecord(popped, prettyJson);
-                entryBytes -= recordExtraBytes(sPop, entry.records.length, prettyJson);
-                moved.push(popped);
-              }
-              if (entry.status === 'unchanged') {
-                entry.status = 'modified';
-              }
-              entry.currentBytes = entryBytes;
-
-              // Reubicar en orden original al final (creando nuevos lotes si el último se llena)
-              for (let m = moved.length - 1; m >= 0; m--) {
-                const rec = moved[m];
-                if (activeEntry === entry) {
-                  const newEntry = {
-                    isMaster: false,
-                    num: nextFileNum,
-                    name: `libros${nextFileNum}.json`,
-                    handle: null,
-                    initialCount: 0,
-                    addedCount: 0,
-                    removedCount: 0,
-                    initialBytes: 0,
-                    currentBytes: 2,
-                    records: [],
-                    keepFlags: null,
-                    status: 'new',
-                    savedToDisk: false
-                  };
-                  nextFileNum++;
-                  jsonEntries.push(newEntry);
-                  activeEntry = newEntry;
-                }
-
-                const serialized = serializeSingleRecord(rec, prettyJson);
-                const extra = recordExtraBytes(serialized, activeEntry.records.length, prettyJson);
-                if (activeEntry.records.length > 0 && activeEntry.currentBytes + extra > MAX_BYTES) {
-                  const newEntry = {
-                    isMaster: false,
-                    num: nextFileNum,
-                    name: `libros${nextFileNum}.json`,
-                    handle: null,
-                    initialCount: 0,
-                    addedCount: 0,
-                    removedCount: 0,
-                    initialBytes: 0,
-                    currentBytes: 2,
-                    records: [],
-                    keepFlags: null,
-                    status: 'new',
-                    savedToDisk: false
-                  };
-                  nextFileNum++;
-                  jsonEntries.push(newEntry);
-                  activeEntry = newEntry;
-                }
-
-                const finalExtra = recordExtraBytes(serialized, activeEntry.records.length, prettyJson);
-                activeEntry.records.push(rec);
-                activeEntry.currentBytes += finalExtra;
-                if (activeEntry.status === 'unchanged') {
-                  activeEntry.status = 'modified';
-                }
-              }
             }
           }
 
