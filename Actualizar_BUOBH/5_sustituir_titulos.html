@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sustituidor de Títulos Completos (final.json → libros*.json)</title>
+  <title>Sustituidor de Títulos Completos (final*.json → libros*.json)</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -591,8 +591,8 @@
   <div class="container">
     <header>
       <div class="brand">
-        <h1>Sustituidor de Títulos Completos (<span class="mono">final.json</span> → <span class="mono">libros*.json</span>)</h1>
-        <p>Recorre cada registro de <strong>final.json</strong>, verifica con exactitud su correspondencia en <strong>libros1.json, libros2.json, libros3.json…</strong> y sustituye el título truncado por el título completo.</p>
+        <h1>Sustituidor de Títulos Completos (<span class="mono">final*.json</span> → <span class="mono">libros*.json</span>)</h1>
+        <p>Primero unifica <strong>final.json, final1.json, final2.json…</strong> en un solo <strong>final.json</strong> sin duplicados (por <strong>cbarras</strong>). Después recorre cada registro, verifica con exactitud su correspondencia en <strong>libros1.json, libros2.json, libros3.json…</strong> y sustituye el título truncado por el título completo.</p>
       </div>
       <div id="modeBadge" class="mode-badge">
         <span class="dot"></span>
@@ -603,7 +603,7 @@
     <!-- PASO 1: SELECCIÓN DE FICHEROS -->
     <section class="card">
       <div class="card-header">
-        <h2 class="card-title"><span class="step-num">1</span> Seleccionar <span class="mono">final.json</span> y ficheros <span class="mono">libros*.json</span></h2>
+        <h2 class="card-title"><span class="step-num">1</span> Seleccionar <span class="mono">final*.json</span> y ficheros <span class="mono">libros*.json</span></h2>
         <button id="btnClear" class="btn btn-outline btn-sm" type="button">Limpiar selección</button>
       </div>
 
@@ -611,7 +611,7 @@
         <div class="dropzone" id="folderZone">
           <div>
             <h3>Opción rápida: Carpeta completa (<span class="mono">d:\Truncados</span>)</h3>
-            <p>Detecta automáticamente <strong>final.json</strong> y todos los <strong>libros1.json, libros2.json, libros3.json…</strong> (ignora <span class="mono">truncados.json</span> y lotes).</p>
+            <p>Detecta automáticamente <strong>final.json, final1.json, final2.json…</strong> (se unifican por <span class="mono">cbarras</span>) y todos los <strong>libros1.json, libros2.json, libros3.json…</strong> (ignora <span class="mono">truncados.json</span> y lotes).</p>
           </div>
           <div class="btn-row">
             <button id="btnDirectFolder" class="btn btn-success" type="button" style="display:none;">
@@ -628,22 +628,22 @@
         <div class="dropzone" id="manualZone">
           <div>
             <h3>Opción manual o arrastrar y soltar</h3>
-            <p>Arrastra aquí <strong>final.json</strong> junto con <strong>libros1.json, libros2.json, libros3.json…</strong> o selecciónalos por separado.</p>
+            <p>Arrastra aquí <strong>final.json, final1.json…</strong> junto con <strong>libros1.json, libros2.json, libros3.json…</strong> o selecciónalos por separado.</p>
           </div>
           <div class="btn-row">
-            <button id="btnPickFinal" class="btn btn-outline" type="button">Elegir final.json</button>
+            <button id="btnPickFinal" class="btn btn-outline" type="button">Elegir final*.json (varios)</button>
             <button id="btnPickLibros" class="btn btn-outline" type="button">Elegir libros*.json (varios)</button>
-            <input id="inputFinal" class="hidden-input" type="file" accept=".json,application/json" />
+            <input id="inputFinal" class="hidden-input" type="file" accept=".json,application/json" multiple />
             <input id="inputLibros" class="hidden-input" type="file" accept=".json,application/json" multiple />
           </div>
-          <div class="tip-note">No se modificará ningún archivo en disco hasta que pulses Guardar o Descargar.</div>
+          <div class="tip-note">Los libros*.json no se modifican en disco hasta que pulses Guardar o Descargar. Si hay varios final*.json y usas "Abrir carpeta (lectura/escritura directa)", el final.json unificado se guarda automáticamente en la carpeta.</div>
         </div>
       </div>
 
       <div class="loaded-files">
         <div class="loaded-row">
           <span class="loaded-label">Origen títulos:</span>
-          <div id="finalPills"><span class="pill muted">Ningún fichero final.json cargado</span></div>
+          <div id="finalPills"><span class="pill muted">Ningún fichero final*.json cargado</span></div>
         </div>
         <div class="loaded-row">
           <span class="loaded-label">Catálogo JSON:</span>
@@ -702,7 +702,7 @@
 
       <div class="btn-row">
         <button id="btnRun" class="btn btn-primary btn-lg" type="button" disabled>
-          Comprobar coincidencias y sustituir títulos
+          Unificar final*.json, comprobar coincidencias y sustituir títulos
         </button>
       </div>
 
@@ -730,6 +730,29 @@
       </div>
 
       <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- Unificación de final*.json -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><span class="step-num">0</span> Unificación de <span class="mono">final*.json</span> por <span class="mono">cbarras</span></h2>
+          <div class="btn-row" id="mergeActions"></div>
+        </div>
+        <p id="mergeSummary" style="margin:0 0 12px; font-size:0.88rem; color:var(--text-muted);"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fichero</th>
+                <th>Registros</th>
+                <th>Añadidos al final.json</th>
+                <th>Duplicados (cbarras) descartados</th>
+                <th>Sin cbarras</th>
+              </tr>
+            </thead>
+            <tbody id="mergeTableBody"></tbody>
+          </table>
+        </div>
+      </div>
 
       <!-- Estado de ficheros libros*.json -->
       <div class="card">
@@ -909,6 +932,7 @@
       'use strict';
 
       const PATRON_LIBROS = /^libros(\d+)\.json$/i;
+      const PATRON_FINAL = /^final(\d*)\.json$/i;   // final.json, final1.json, final2.json…
       const PAGE_SIZE = 50;
 
       const ERROR_LABELS = {
@@ -924,7 +948,7 @@
 
       const state = {
         dirHandle: null,
-        finalFile: null,
+        finalFiles: [],      // [{ num, name, file, handle? }] → final.json, final1.json…
         librosFiles: [],     // [{ num, name, file, handle? }]
         ignoredFiles: [],
         lastResult: null,
@@ -971,6 +995,9 @@
         bannerSub: $('bannerSub'),
         bannerActions: $('bannerActions'),
         kpiGrid: $('kpiGrid'),
+        mergeActions: $('mergeActions'),
+        mergeSummary: $('mergeSummary'),
+        mergeTableBody: $('mergeTableBody'),
         bulkFileActions: $('bulkFileActions'),
         filesTableBody: $('filesTableBody'),
         errorBreakdownList: $('errorBreakdownList'),
@@ -1011,9 +1038,9 @@
         els.btnDirectFolder.style.display = 'inline-flex';
         els.modeBadge.classList.add('direct');
         els.modeBadgeText.textContent = 'Escritura directa en carpeta disponible';
-        els.directFolderHint.textContent = 'Con "Abrir carpeta (lectura/escritura directa)" podrás sobrescribir directamente los libros*.json actualizados.';
+        els.directFolderHint.textContent = 'Con "Abrir carpeta (lectura/escritura directa)" se guardará el final.json unificado y podrás sobrescribir directamente los libros*.json actualizados.';
       } else {
-        els.directFolderHint.textContent = 'En modo local (file://) selecciona la carpeta o los ficheros y al terminar descarga los libros*.json actualizados con un clic.';
+        els.directFolderHint.textContent = 'En modo local (file://) selecciona la carpeta o los ficheros y al terminar descarga el final.json unificado y los libros*.json actualizados con un clic.';
       }
 
       // Utilidades
@@ -1099,6 +1126,21 @@
         return null;
       }
 
+      // Obtiene el código de barras (cbarras) de un registro de final*.json
+      const CBARRAS_KEYS = new Set(['cbarras', 'codbarras', 'codigobarras', 'codigodebarras', 'barcode']);
+      function getCbarras(rec) {
+        if (rec && typeof rec === 'object' && !Array.isArray(rec)) {
+          for (const k of Object.keys(rec)) {
+            const nk = k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_\-.]/g, '');
+            if (CBARRAS_KEYS.has(nk) && rec[k] != null) return String(rec[k]).trim();
+          }
+          return '';
+        }
+        // Formato lista: [autor, titulo, fecha, signatura, cbarras]
+        if (Array.isArray(rec) && rec.length > 4 && rec[4] != null) return String(rec[4]).trim();
+        return '';
+      }
+
       function setRecordTitle(rec, newTitle) {
         if (Array.isArray(rec)) {
           rec[1] = newTitle;
@@ -1132,12 +1174,36 @@
         return { title: t, hadNewline };
       }
 
+      // Gestión de la lista de ficheros final*.json
+      function finalOrder(name) {
+        const m = name.match(PATRON_FINAL);
+        if (!m) return Number.MAX_SAFE_INTEGER; // elegido manualmente con otro nombre: va al final
+        return m[1] ? parseInt(m[1], 10) : 0;   // final.json = 0, final1.json = 1…
+      }
+
+      function upsertFinal(name, file, handle) {
+        const lower = name.toLowerCase();
+        state.finalFiles = state.finalFiles.filter((f) => f.name.toLowerCase() !== lower);
+        state.finalFiles.push({ num: finalOrder(name), name, file, handle: handle || null });
+        state.finalFiles.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
+      }
+
+      function canRun() {
+        return state.finalFiles.length > 0 && state.librosFiles.length > 0;
+      }
+
       // Selección de ficheros
       function updateSelectionUI() {
-        if (state.finalFile) {
-          els.finalPills.innerHTML = `<span class="pill ok">${escapeHtml(state.finalFile.name)} (${fmtBytes(state.finalFile.size)})</span>`;
+        if (state.finalFiles.length > 0) {
+          let html = state.finalFiles
+            .map((ff) => `<span class="pill ok">${escapeHtml(ff.name)} (${fmtBytes(ff.file.size)})</span>`)
+            .join(' ');
+          if (state.finalFiles.length > 1) {
+            html += ` <span class="pill info">Se unificarán en un solo final.json por cbarras</span>`;
+          }
+          els.finalPills.innerHTML = html;
         } else {
-          els.finalPills.innerHTML = `<span class="pill muted">Ningún fichero final.json cargado</span>`;
+          els.finalPills.innerHTML = `<span class="pill muted">Ningún fichero final*.json cargado</span>`;
         }
 
         if (state.librosFiles.length > 0) {
@@ -1158,14 +1224,14 @@
           els.ignoredPills.innerHTML = '';
         }
 
-        els.btnRun.disabled = !(state.finalFile && state.librosFiles.length > 0);
+        els.btnRun.disabled = !canRun();
       }
 
       function addFilesList(fileList, replaceAll = false) {
         showError('');
         if (replaceAll) {
           state.dirHandle = null;
-          state.finalFile = null;
+          state.finalFiles = [];
           state.librosFiles = [];
           state.ignoredFiles = [];
         }
@@ -1181,8 +1247,8 @@
           const lower = file.name.toLowerCase();
           if (!lower.endsWith('.json')) continue;
 
-          if (lower === 'final.json') {
-            state.finalFile = file;
+          if (PATRON_FINAL.test(file.name)) {
+            upsertFinal(file.name, file, null);
           } else {
             const m = file.name.match(PATRON_LIBROS);
             if (m) {
@@ -1208,7 +1274,7 @@
         try {
           const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
           state.dirHandle = dirHandle;
-          state.finalFile = null;
+          state.finalFiles = [];
           state.librosFiles = [];
           state.ignoredFiles = [];
 
@@ -1217,8 +1283,8 @@
             const lower = name.toLowerCase();
             if (!lower.endsWith('.json')) continue;
 
-            if (lower === 'final.json') {
-              state.finalFile = await handle.getFile();
+            if (PATRON_FINAL.test(name)) {
+              upsertFinal(name, await handle.getFile(), handle);
             } else {
               const m = name.match(PATRON_LIBROS);
               if (m) {
@@ -1239,8 +1305,8 @@
           state.ignoredFiles.sort();
           updateSelectionUI();
 
-          if (!state.finalFile) {
-            showError('No se encontró "final.json" en la carpeta seleccionada. Puedes elegirlo manualmente.');
+          if (state.finalFiles.length === 0) {
+            showError('No se encontró ningún "final.json" / "final1.json"… en la carpeta seleccionada. Puedes elegirlos manualmente.');
           }
         } catch (err) {
           if (err && err.name !== 'AbortError') {
@@ -1258,7 +1324,9 @@
       els.btnPickFinal.addEventListener('click', () => els.inputFinal.click());
       els.inputFinal.addEventListener('change', (e) => {
         if (e.target.files.length) {
-          state.finalFile = e.target.files[0];
+          for (const file of Array.from(e.target.files)) {
+            upsertFinal(file.name, file, null);
+          }
           showError('');
           updateSelectionUI();
         }
@@ -1273,7 +1341,7 @@
 
       els.btnClear.addEventListener('click', () => {
         state.dirHandle = null;
-        state.finalFile = null;
+        state.finalFiles = [];
         state.librosFiles = [];
         state.ignoredFiles = [];
         state.lastResult = null;
@@ -1295,6 +1363,89 @@
         });
       });
 
+      // Unificación de final.json, final1.json, final2.json… por cbarras (sin duplicados)
+      // Si un cbarras se repite se conserva el primero encontrado (final.json > final1.json > final2.json…).
+      async function mergeFinalFiles() {
+        const byCbarras = new Map();     // cbarras -> { rec, source }
+        const noCbarrasSeen = new Set(); // registros sin cbarras: se eliminan solo si son idénticos
+        const merged = [];
+        const perFile = [];
+        const dupList = [];
+        let dupCount = 0;
+        let dupConflicts = 0;
+        let noCbarrasCount = 0;
+
+        for (let i = 0; i < state.finalFiles.length; i++) {
+          const ff = state.finalFiles[i];
+          setProgress(1 + (i / state.finalFiles.length) * 4, `Unificando ${ff.name} (${i + 1}/${state.finalFiles.length}) por cbarras…`);
+          await yieldToUI();
+
+          let parsed;
+          try {
+            parsed = JSON.parse(await ff.file.text());
+          } catch (e) {
+            throw new Error(`El fichero ${ff.name} no es un JSON válido: ${e.message}`);
+          }
+          if (!Array.isArray(parsed)) {
+            throw new Error(`El fichero ${ff.name} debe contener una lista JSON de registros.`);
+          }
+
+          let added = 0;
+          let dups = 0;
+          let noCb = 0;
+          for (const rec of parsed) {
+            const cb = getCbarras(rec);
+            if (!cb) {
+              const key = JSON.stringify(rec);
+              if (noCbarrasSeen.has(key)) { dups++; dupCount++; continue; }
+              noCbarrasSeen.add(key);
+              merged.push(rec);
+              noCb++;
+              noCbarrasCount++;
+              continue;
+            }
+            const prev = byCbarras.get(cb);
+            if (prev) {
+              dups++;
+              dupCount++;
+              const conflict = JSON.stringify(prev.rec) !== JSON.stringify(rec);
+              if (conflict) dupConflicts++;
+              dupList.push({ cbarras: cb, keptFrom: prev.source, discardedFrom: ff.name, conflict });
+              continue;
+            }
+            byCbarras.set(cb, { rec, source: ff.name });
+            merged.push(rec);
+            added++;
+          }
+          perFile.push({ name: ff.name, total: parsed.length, added, dups, noCb });
+        }
+
+        const blob = new Blob([JSON.stringify(merged, null, 4)], { type: 'application/json;charset=utf-8' });
+        return {
+          merged,
+          perFile,
+          dupList,
+          dupCount,
+          dupConflicts,
+          noCbarrasCount,
+          filesCount: state.finalFiles.length,
+          blob,
+          savedToDisk: false,
+          saveError: null
+        };
+      }
+
+      async function saveMergedFinalToDisk(mergeInfo) {
+        if (!state.dirHandle || !mergeInfo || !mergeInfo.blob) return false;
+        const fh = await state.dirHandle.getFileHandle('final.json', { create: true });
+        const w = await fh.createWritable();
+        await w.write(mergeInfo.blob);
+        await w.close();
+        mergeInfo.savedToDisk = true;
+        mergeInfo.saveError = null;
+        return true;
+      }
+
       // Proceso principal
       async function runReplacement() {
         showError('');
@@ -1312,6 +1463,19 @@
         els.resultsSection.classList.remove('visible');
 
         try {
+          // 0. Unificar final.json, final1.json, final2.json… en un solo final.json (sin duplicados por cbarras)
+          setProgress(1, 'Comprobando ficheros final*.json…');
+          await yieldToUI();
+          const mergeInfo = await mergeFinalFiles();
+
+          if (mergeInfo.filesCount > 1 && state.dirHandle) {
+            try {
+              await saveMergedFinalToDisk(mergeInfo);
+            } catch (e) {
+              mergeInfo.saveError = e.message;
+            }
+          }
+
           // 1. Leer e indexar todos los libros*.json
           const librosEntries = [];
           const bySig = new Map();       // signatura -> [item]
@@ -1380,19 +1544,10 @@
             }
           }
 
-          // 2. Leer final.json
-          setProgress(50, `Leyendo ${state.finalFile.name}…`);
+          // 2. Usar el final.json unificado
+          setProgress(50, `Procesando final.json unificado (${fmtNum(mergeInfo.merged.length)} registros)…`);
           await yieldToUI();
-
-          let finalData;
-          try {
-            finalData = JSON.parse(await state.finalFile.text());
-          } catch (e) {
-            throw new Error(`El fichero ${state.finalFile.name} no es un JSON válido: ${e.message}`);
-          }
-          if (!Array.isArray(finalData)) {
-            throw new Error(`El fichero ${state.finalFile.name} debe contener una lista JSON de registros.`);
-          }
+          const finalData = mergeInfo.merged;
 
           // 3. Recorrer registro a registro final.json
           const replacedList = [];
@@ -1704,6 +1859,7 @@
           state.lastResult = {
             elapsedMs,
             opts,
+            mergeInfo,
             totalFinal,
             totalCatalogRecords,
             librosEntries,
@@ -1725,7 +1881,7 @@
           showError(`Error durante el proceso: ${err.message}`);
           els.progressWrap.classList.remove('visible');
         } finally {
-          els.btnRun.disabled = !(state.finalFile && state.librosFiles.length > 0);
+          els.btnRun.disabled = !canRun();
         }
       }
 
@@ -1777,6 +1933,78 @@
         });
       }
 
+      // Renderizado de la unificación de final*.json
+      function renderMerge(res) {
+        const m = res.mergeInfo;
+        els.mergeActions.innerHTML = '';
+
+        let summary;
+        if (m.filesCount > 1) {
+          summary = `Se unificaron ${m.filesCount} ficheros (${m.perFile.map((p) => p.name).join(', ')}) en un solo final.json con ${fmtNum(m.merged.length)} registros. ` +
+            `Duplicados por cbarras descartados: ${fmtNum(m.dupCount)}` +
+            (m.dupConflicts ? ` (${fmtNum(m.dupConflicts)} con datos distintos; se conservó el del fichero de menor número)` : '') + '. ';
+          if (m.savedToDisk) summary += '✔ final.json unificado guardado en la carpeta.';
+          else if (m.saveError) summary += `⚠ No se pudo guardar final.json en la carpeta: ${m.saveError}`;
+          else summary += 'Descarga el final.json unificado y sustituye los final*.json de la carpeta.';
+        } else {
+          summary = `Solo hay un fichero (${m.perFile[0].name}): ${fmtNum(m.merged.length)} registros únicos` +
+            (m.dupCount ? `, ${fmtNum(m.dupCount)} duplicados internos por cbarras descartados.` : ', sin duplicados por cbarras.');
+        }
+        if (m.noCbarrasCount) summary += ` Atención: ${fmtNum(m.noCbarrasCount)} registros sin cbarras (solo se eliminaron los idénticos).`;
+        els.mergeSummary.textContent = summary;
+
+        els.mergeTableBody.innerHTML = m.perFile
+          .map((p) => `
+            <tr>
+              <td class="mono" style="font-weight:700;">${escapeHtml(p.name)}</td>
+              <td>${fmtNum(p.total)}</td>
+              <td style="font-weight:700; color:var(--success);">${fmtNum(p.added + p.noCb)}</td>
+              <td style="font-weight:700; color:${p.dups ? 'var(--warning)' : 'var(--text-subtle)'};">${fmtNum(p.dups)}</td>
+              <td>${fmtNum(p.noCb)}</td>
+            </tr>`)
+          .join('') +
+          `<tr style="background:var(--surface-alt); font-weight:700;">
+              <td class="mono">final.json (unificado)</td>
+              <td>${fmtNum(m.perFile.reduce((s, p) => s + p.total, 0))}</td>
+              <td style="color:var(--success);">${fmtNum(m.merged.length)}</td>
+              <td>${fmtNum(m.dupCount)}</td>
+              <td>${fmtNum(m.noCbarrasCount)}</td>
+            </tr>`;
+
+        if (m.filesCount > 1) {
+          if (state.dirHandle) {
+            const btnSave = document.createElement('button');
+            btnSave.className = 'btn btn-success btn-sm';
+            btnSave.textContent = m.savedToDisk ? 'Guardar final.json de nuevo' : 'Guardar final.json en carpeta';
+            btnSave.addEventListener('click', async () => {
+              try {
+                await saveMergedFinalToDisk(m);
+              } catch (e) {
+                m.saveError = e.message;
+              }
+              renderMerge(res);
+            });
+            els.mergeActions.appendChild(btnSave);
+          }
+          const btnDl = document.createElement('button');
+          btnDl.className = 'btn btn-outline btn-sm';
+          btnDl.textContent = 'Descargar final.json unificado';
+          btnDl.addEventListener('click', () => downloadBlob(m.blob, 'final.json'));
+          els.mergeActions.appendChild(btnDl);
+        }
+        if (m.dupList.length) {
+          const btnDup = document.createElement('button');
+          btnDup.className = 'btn btn-outline btn-sm';
+          btnDup.textContent = 'Exportar duplicados cbarras (.csv)';
+          btnDup.addEventListener('click', () => {
+            const header = ['cbarras', 'Conservado_de', 'Descartado_de', 'Datos_distintos'];
+            const rows = m.dupList.map((d) => [d.cbarras, d.keptFrom, d.discardedFrom, d.conflict ? 'SI' : 'NO'].map(csvEsc).join(';'));
+            downloadBlob(new Blob(['\uFEFF' + [header.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'duplicados_cbarras_final.csv');
+          });
+          els.mergeActions.appendChild(btnDup);
+        }
+      }
+
       // Renderizado de resultados
       function renderResults(res) {
         els.resultsSection.classList.add('visible');
@@ -1784,16 +2012,20 @@
         const modifiedFiles = res.librosEntries.filter((e) => e.replacedCount > 0);
         const unchangedCount = res.skippedList.filter((s) => s.type === 'unchanged_opac').length;
         const dupFinalCount = res.skippedList.filter((s) => s.type === 'duplicate_in_final').length;
+        const m = res.mergeInfo;
 
         // Banner
+        const mergeText = m.filesCount > 1
+          ? ` Se unificaron ${m.filesCount} ficheros final*.json (${fmtNum(m.dupCount)} duplicados por cbarras eliminados).`
+          : '';
         if (res.replacedList.length > 0) {
           els.resultBanner.className = 'alert-banner';
           els.bannerTitle.textContent = `Se sustituyeron ${fmtNum(res.replacedList.length)} títulos completos en ${modifiedFiles.length} fichero(s)`;
-          els.bannerSub.textContent = `Se bloquearon ${fmtNum(res.errorsList.length)} incidencias/errores para proteger la integridad del catálogo. Además hubo ${fmtNum(unchangedCount)} sin cambio (OPAC) y ${fmtNum(dupFinalCount)} duplicados en final.json.`;
+          els.bannerSub.textContent = `Se bloquearon ${fmtNum(res.errorsList.length)} incidencias/errores para proteger la integridad del catálogo. Además hubo ${fmtNum(unchangedCount)} sin cambio (OPAC) y ${fmtNum(dupFinalCount)} duplicados en final.json.${mergeText}`;
         } else {
           els.resultBanner.className = 'alert-banner warn';
           els.bannerTitle.textContent = 'No se realizó ninguna sustitución';
-          els.bannerSub.textContent = `Se detectaron ${fmtNum(res.errorsList.length)} errores/incidencias y ${fmtNum(res.skippedList.length)} registros omitidos.`;
+          els.bannerSub.textContent = `Se detectaron ${fmtNum(res.errorsList.length)} errores/incidencias y ${fmtNum(res.skippedList.length)} registros omitidos.${mergeText}`;
         }
 
         els.bannerActions.innerHTML = '';
@@ -1845,6 +2077,12 @@
             cls: ''
           },
           {
+            label: 'Duplicados cbarras eliminados',
+            value: fmtNum(m.dupCount),
+            sub: `${m.filesCount} fichero(s) final*.json unificados`,
+            cls: m.dupCount > 0 ? 'warn' : ''
+          },
+          {
             label: 'Registros en final.json',
             value: fmtNum(res.totalFinal),
             sub: `Frente a ${fmtNum(res.totalCatalogRecords)} en catálogo`,
@@ -1869,6 +2107,7 @@
           )
           .join('');
 
+        renderMerge(res);
         renderFilesTable(res);
 
         // Desglose de errores
@@ -1887,6 +2126,8 @@
         // Métricas de calidad
         const qualityItems = [
           ['Tiempo total de ejecución', `${(res.elapsedMs / 1000).toFixed(2)} s`],
+          ['Ficheros final*.json unificados', fmtNum(m.filesCount)],
+          ['Duplicados por cbarras eliminados', fmtNum(m.dupCount)],
           ['Saltos de línea (\\n) limpiados en títulos', fmtNum(res.newlinesCleanedCount)],
           ['Coincidencias con fecha relajada (si activado)', fmtNum(res.matchedWithRelaxedDateCount)],
           ['Títulos no completados en OPAC (idénticos)', fmtNum(unchangedCount)],
@@ -2227,14 +2468,23 @@
       els.btnExportReportTxt.addEventListener('click', () => {
         const res = state.lastResult;
         if (!res) return;
+        const m = res.mergeInfo;
         const unchangedCount = res.skippedList.filter((s) => s.type === 'unchanged_opac').length;
         const dupFinalCount = res.skippedList.filter((s) => s.type === 'duplicate_in_final').length;
         const lines = [
-          '=== INFORME DE SUSTITUCIÓN DE TÍTULOS (final.json -> libros*.json) ===',
+          '=== INFORME DE SUSTITUCIÓN DE TÍTULOS (final*.json -> libros*.json) ===',
           `Fecha del informe              : ${new Date().toLocaleString('es-ES')}`,
           `Tiempo de ejecución            : ${(res.elapsedMs / 1000).toFixed(2)} s`,
           `Registros en final.json        : ${fmtNum(res.totalFinal)}`,
           `Registros totales en libros*   : ${fmtNum(res.totalCatalogRecords)}`,
+          '',
+          '--- UNIFICACIÓN DE FINAL*.JSON (por cbarras) ---',
+          ...m.perFile.map(
+            (p) => `${p.name.padEnd(16)} | Registros: ${String(p.total).padStart(7)} | Añadidos: ${String(p.added + p.noCb).padStart(7)} | Duplicados: ${String(p.dups).padStart(6)} | Sin cbarras: ${p.noCb}`
+          ),
+          `final.json unificado           : ${fmtNum(m.merged.length)} registros`,
+          `Duplicados cbarras eliminados  : ${fmtNum(m.dupCount)} (con datos distintos: ${fmtNum(m.dupConflicts)})`,
+          `Guardado en carpeta            : ${m.filesCount > 1 ? (m.savedToDisk ? 'Sí' : 'No') : 'No necesario (un solo fichero)'}`,
           '',
           '--- RESUMEN DE RESULTADOS ---',
           `TÍTULOS SUSTITUIDOS CON ÉXITO  : ${fmtNum(res.replacedList.length)}`,
