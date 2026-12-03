@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Servidor local + proxy CORS ligero para 3_buscarenopac.html.
+
+Sirve la carpeta Actualizar_BUOBH en http://localhost:8010/3_buscarenopac.html
+y expone /proxy?url=... limitado únicamente a los catálogos bibliográficos
+oficiales (OPAC UniOvi, BNE, BnF, DNB, LoC, OpenLibrary y Google Books),
+para que el navegador pueda consultarlos sin bloqueos CORS.
+
+Solo usa la biblioteca estándar de Python 3 (no requiere pip install).
+"""
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import ssl
+import sys
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8010
+BASE_DIR = Path(__file__).resolve().parent
+
+ALLOWED_HOSTS = {
+    "absysweb.cpd.uniovi.es",
+    "catalogo.bne.es",
+    "catalogue.bnf.fr",
+    "services.dnb.de",
+    "lx2.loc.gov",
+    "openlibrary.org",
+    "www.googleapis.com",
+}
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
+
+class BuscadorHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(BASE_DIR), **kwargs)
+
+    def log_message(self, fmt, *args):
+        # Silencia el ruido por cada petición /proxy para mantener la consola limpia
+        if args and isinstance(args[0], str) and "/proxy?" in args[0]:
+            return
+        super().log_message(fmt, *args)
+
+    def _send_cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors()
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/health":
+            body = b'{"ok":true,"proxy":true}'
+            self.send_response(200)
+            self._send_cors()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed.path == "/proxy":
+            qs = urllib.parse.parse_qs(parsed.query)
+            target = (qs.get("url") or [""])[0].strip()
+            t_parsed = urllib.parse.urlsplit(target)
+            if t_parsed.scheme not in ("http", "https") or (t_parsed.hostname or "").lower() not in ALLOWED_HOSTS:
+                msg = b'{"error":"Dominio no permitido en el proxy"}'
+                self.send_response(403)
+                self._send_cors()
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(msg)))
+                self.end_headers()
+                self.wfile.write(msg)
+                return
+
+            req = urllib.request.Request(
+                target,
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8",
+                    "Accept-Language": "es-ES,es;q=0.9,en;q=0.7",
+                },
+            )
+            ctx = ssl.create_default_context()
+            try:
+                with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+                    data = resp.read()
+                    ctype = resp.headers.get("Content-Type", "text/plain; charset=utf-8")
+                    self.send_response(resp.status)
+                    self._send_cors()
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+            except urllib.error.HTTPError as e:
+                body = e.read() if hasattr(e, "read") else b""
+                self.send_response(e.code)
+                self._send_cors()
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                body = f"Error proxy: {e}".encode("utf-8", errors="replace")
+                self.send_response(502)
+                self._send_cors()
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            return
+
+        if parsed.path in ("/", ""):
+            self.path = "/3_buscarenopac.html"
+        super().do_GET()
+
+
+def main():
+    url = f"http://localhost:{PORT}/3_buscarenopac.html"
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), BuscadorHandler)
+    print(f"\n  Buscador OPAC / BNE (interfaz web) activo en:\n  {url}\n")
+    print("  Mantén esta ventana abierta mientras buscas títulos. Pulsa Ctrl+C para cerrar.\n")
+    if "--no-browser" not in sys.argv:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n  Servidor detenido.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
