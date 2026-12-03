@@ -2,22 +2,22 @@
 """
 Generador de marcapáginas de la Biblioteca de Humanidades (BUO · Campus de El Milán).
 
-Crea dos PDF en formato A4 (8 marcapáginas de 48 x 138 mm por hoja, con líneas de corte):
+Crea dos PDF en formato A4 a doble cara (2 páginas: anverso y reverso;
+8 marcapáginas de 48 × 138 mm por hoja, centrados para que coincidan al imprimir
+a doble cara con volteo por el borde largo):
   - marcapaginas_color.pdf  -> para impresora en color
   - marcapaginas_bn.pdf     -> para impresora en blanco y negro / fotocopiadora
-
-Cada marcapáginas incluye la fotografía de la sala, un espacio para la fecha de
-devolución del préstamo, un código QR para el móvil y la dirección corta para el PC.
 
 Uso:  python generar_marcapaginas.py
 Requisitos: Python 3 + Pillow (pip install pillow)
 """
 import os
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance, ImageFilter
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, "..", ".."))
 FOTO_SALA = os.path.join(RAIZ, "sala.png")
+IMAGEN_REVERSO = os.path.join(AQUI, "reverso_original.png")
 
 URL_CORTA = "cutt.ly/buobh"
 
@@ -247,17 +247,77 @@ def marcapaginas(modo):
     return im
 
 
-def hoja(modo):
+def reverso(modo):
+    """Prepara el reverso a partir de reverso_original.png, retocado para color o B/N."""
+    P = PALETAS[modo]
+    src = Image.open(IMAGEN_REVERSO).convert("RGBA")
+    base = Image.new("RGB", src.size, "white")
+    base.paste(src, mask=src.split()[3])
+
+    # 1. Limpieza de fondo casi blanco (artefactos de compresión) y conversión B/N
+    #    que oscurece los tonos amarillos/naranjas del QR de Instagram para que siga
+    #    siendo perfectamente escaneable en fotocopiadora o impresora monocromo.
+    pix = base.load()
+    bw, bh = base.size
+    for y in range(bh):
+        for x in range(bw):
+            r, g, b = pix[x, y]
+            if r >= 244 and g >= 244 and b >= 244:
+                pix[x, y] = (255, 255, 255)
+            elif modo == "bn":
+                lum = 0.299 * r + 0.587 * g + 0.114 * b
+                mn = min(r, g, b)
+                # Oscurece píxeles muy saturados (amarillo/naranja/rojo del QR)
+                # y mantiene limpios los tonos neutros del escudo y el texto.
+                v = round(0.35 * lum + 0.65 * mn)
+                if v < 195:
+                    v = max(0, round(v * 0.78))
+                pix[x, y] = (v, v, v)
+
+    # 2. Encaje centrado con margen de seguridad para impresión a doble cara
+    mx, my = mm(3.2), mm(5.5)
+    max_w, max_h = W - 2 * mx, H - 2 * my
+    escala = min(max_w / bw, max_h / bh)
+    nw, nh = round(bw * escala), round(bh * escala)
+    art = base.resize((nw, nh), Image.LANCZOS)
+
+    # 3. Nitidez y contraste suaves tras el escalado a 300 ppp
+    art = art.filter(ImageFilter.UnsharpMask(radius=1.2, percent=135, threshold=3))
+    if modo == "color":
+        art = ImageEnhance.Contrast(art).enhance(1.08)
+        art = ImageEnhance.Color(art).enhance(1.10)
+    else:
+        art = ImageEnhance.Contrast(art).enhance(1.18)
+
+    # 4. Lienzo blanco (sin sangrado oscuro en bordes para absorber ±1-2 mm de dúplex)
+    #    con filetes discretos arriba y abajo a juego con el anverso.
+    im = Image.new("RGB", (W, H), "white")
+    im.paste(art, ((W - nw) // 2, (H - nh) // 2))
+    d = ImageDraw.Draw(im)
+    fx = mm(5)
+    fy = mm(3.2)
+    grosor_f = max(1, mm(0.45))
+    d.line((fx, fy, W - fx, fy), fill=P["acento"], width=grosor_f)
+    d.line((fx, H - fy, W - fx, H - fy), fill=P["acento"], width=grosor_f)
+    return im
+
+
+def hoja(modo, cara="anverso"):
+    """Monta una hoja A4 centrada con 8 marcapáginas (anverso o reverso).
+
+    Al estar la cuadrícula 4×2 centrada exacta y simétricamente en el A4, al imprimir
+    a doble cara (voltear por el borde largo) cada reverso coincide 1:1 con su anverso.
+    """
     P = PALETAS[modo]
     pagina = Image.new("RGB", A4, "white")
     d = ImageDraw.Draw(pagina)
-    mp = marcapaginas(modo)
+    mp = marcapaginas(modo) if cara == "anverso" else reverso(modo)
     x0 = (A4[0] - COLS * W) // 2
     y0 = (A4[1] - FILAS * H) // 2
     for f in range(FILAS):
         for c in range(COLS):
             pagina.paste(mp, (x0 + c * W, y0 + f * H))
-    # líneas de corte discontinuas sobre los bordes compartidos y marcas de corte en el margen
+
     col = P["linea_corte"]
     grosor = max(1, mm(0.15))
     xs = [x0 + c * W for c in range(COLS + 1)]
@@ -276,25 +336,40 @@ def hoja(modo):
                 d.line((xa + pos, ya, xa + fin, ya), fill=col, width=grosor)
             pos += trazo + hueco
 
+    # En el anverso dibujamos las líneas discontinuas completas + marcas exteriores;
+    # en el reverso solo las marcas exteriores (evita trazos sueltos si el dúplex
+    # se desplaza 1 mm, ya que el recorte se hace mirando el anverso).
     for x in xs:
-        discontinua((x, ys[0]), (x, ys[-1]))
+        if cara == "anverso":
+            discontinua((x, ys[0]), (x, ys[-1]))
         d.line((x, ys[0] - mm(6), x, ys[0] - mm(1.5)), fill="#000000", width=grosor)
         d.line((x, ys[-1] + mm(1.5), x, ys[-1] + mm(6)), fill="#000000", width=grosor)
     for y in ys:
-        discontinua((xs[0], y), (xs[-1], y))
+        if cara == "anverso":
+            discontinua((xs[0], y), (xs[-1], y))
         d.line((xs[0] - mm(6), y, xs[0] - mm(1.5), y), fill="#000000", width=grosor)
         d.line((xs[-1] + mm(1.5), y, xs[-1] + mm(6), y), fill="#000000", width=grosor)
-    nota = "Recorta por las líneas discontinuas · 8 marcapáginas de 48 × 138 mm · Imprimir al 100 % (tamaño real)"
-    f = _fuente(SANS, pt(6.5))
-    if d.textlength(nota, font=f) > A4[0]:
-        nota = nota.replace("✂  ", "")
+
+    if cara == "anverso":
+        nota = "Anverso · Recorta por las líneas discontinuas · 8 marcapáginas (48 × 138 mm) · Doble cara (borde largo) al 100 %"
+    else:
+        nota = "Reverso · Imprimir a doble cara (voltear por el borde largo) al 100 % (tamaño real) · Recortar por el anverso"
+    f = _fuente(SANS, pt(6.2))
     texto_centrado(d, ys[-1] + mm(7.5), nota, f, "#777777", ancho=A4[0])
     return pagina, mp
 
 
 if __name__ == "__main__":
     for modo, nombre in (("color", "marcapaginas_color"), ("bn", "marcapaginas_bn")):
-        pagina, mp = hoja(modo)
-        pagina.save(os.path.join(AQUI, nombre + ".pdf"), "PDF", resolution=DPI)
-        pagina.save(os.path.join(AQUI, nombre + ".png"), "PNG", dpi=(DPI, DPI))
-        print("Creado:", nombre + ".pdf / .png")
+        pag_anverso, _ = hoja(modo, "anverso")
+        pag_reverso, _ = hoja(modo, "reverso")
+        pag_anverso.save(
+            os.path.join(AQUI, nombre + ".pdf"),
+            "PDF",
+            resolution=DPI,
+            save_all=True,
+            append_images=[pag_reverso],
+        )
+        pag_anverso.save(os.path.join(AQUI, nombre + "_anverso.png"), "PNG", dpi=(DPI, DPI))
+        pag_reverso.save(os.path.join(AQUI, nombre + "_reverso.png"), "PNG", dpi=(DPI, DPI))
+        print("Creado:", nombre + ".pdf (2 páginas: anverso + reverso)")
