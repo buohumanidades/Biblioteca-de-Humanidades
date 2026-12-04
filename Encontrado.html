@@ -75,19 +75,25 @@
     <!-- Cabecera Ficha del Libro + Acciones Rápidas -->
     <header class="bg-white/95 backdrop-blur-md grid-line-b shrink-0 z-10 shadow-sm">
         <div class="max-w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2 mb-1">
-                    <span id="header-signatura" class="text-sm sm:text-base font-mono font-bold tracking-wider bg-stone-900 text-sand px-2.5 py-0.5 select-all" title="Signatura del ejemplar">
-                        CARGANDO...
-                    </span>
-                    <span id="badge-acceso" class="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 border border-stone-300 bg-stone-100 text-stone-700">
-                        BIBLIOTECA DE HUMANIDADES
-                    </span>
+            <div class="min-w-0 flex-1 flex items-center gap-3">
+                <div id="header-caratula-wrap" class="hidden w-10 sm:w-12 flex-shrink-0 border border-stone-300 bg-stone-100 shadow-sm overflow-hidden">
+                    <img id="header-caratula-img" src="" alt="Portada del libro" referrerpolicy="no-referrer" class="w-full aspect-[2/3] object-cover block"
+                        onerror="document.getElementById('header-caratula-wrap')?.classList.add('hidden')">
                 </div>
-                <h1 id="header-titulo" class="text-sm sm:text-base text-stone-900 font-semibold leading-snug line-clamp-2" title="Título del libro">
-                    Cargando título...
-                </h1>
-                <p id="header-autor-fecha" class="hidden text-[11px] sm:text-xs text-stone-600 font-sans mt-0.5 flex-wrap items-center gap-x-3 gap-y-1"></p>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span id="header-signatura" class="text-sm sm:text-base font-mono font-bold tracking-wider bg-stone-900 text-sand px-2.5 py-0.5 select-all" title="Signatura del ejemplar">
+                            CARGANDO...
+                        </span>
+                        <span id="badge-acceso" class="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 border border-stone-300 bg-stone-100 text-stone-700">
+                            BIBLIOTECA DE HUMANIDADES
+                        </span>
+                    </div>
+                    <h1 id="header-titulo" class="text-sm sm:text-base text-stone-900 font-semibold leading-snug line-clamp-2" title="Título del libro">
+                        Cargando título...
+                    </h1>
+                    <p id="header-autor-fecha" class="hidden text-[11px] sm:text-xs text-stone-600 font-sans mt-0.5 flex-wrap items-center gap-x-3 gap-y-1"></p>
+                </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -214,6 +220,9 @@
         const valTitulo = params.get('titulo') || 'Sin título especificado';
         const valAutor = params.get('autor') || '';
         const valFecha = params.get('fecha') || '';
+        const valCaratulaRaw = (params.get('caratula') || '').trim();
+        const valCaratula = (/^https?:\/\//i.test(valCaratulaRaw) || (/^[a-zA-Z0-9._\/-]+$/.test(valCaratulaRaw) && !valCaratulaRaw.includes('..')))
+            ? valCaratulaRaw : '';
 
         const valMapa = params.get('mapa') || '';
         const valPosX = params.get('pos_x');
@@ -226,6 +235,16 @@
         document.getElementById('header-signatura').textContent = sigMostrada;
         document.getElementById('header-titulo').textContent = valTitulo;
         document.getElementById('header-titulo').title = valTitulo;
+
+        if (valCaratula) {
+            const cWrap = document.getElementById('header-caratula-wrap');
+            const cImg = document.getElementById('header-caratula-img');
+            if (cWrap && cImg) {
+                cImg.src = valCaratula;
+                cImg.alt = `Portada de ${valTitulo}`;
+                cWrap.classList.remove('hidden');
+            }
+        }
 
         // Botón Volver únicamente cuando se abre como página independiente (fuera de iframe)
         if (window.self === window.top) {

@@ -20,18 +20,39 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8010
+def _parse_cli_args():
+    port = 8010
+    entry = "/3_buscarenWEB.html"
+    for arg in sys.argv[1:]:
+        if arg.startswith("--page="):
+            val = arg.split("=", 1)[1].strip()
+            if val:
+                entry = val if val.startswith("/") else "/" + val
+        elif arg.startswith("/"):
+            entry = arg
+        elif arg.isdigit():
+            port = int(arg)
+    return port, entry
+
+
+PORT, ENTRY_PAGE = _parse_cli_args()
 BASE_DIR = Path(__file__).resolve().parent
-ENTRY_PAGE = "/3_buscarenWEB.html"
 
 ALLOWED_HOSTS = {
     "absysweb.cpd.uniovi.es",
     "catalogo.bne.es",
     "catalogue.bnf.fr",
     "services.dnb.de",
+    "portal.dnb.de",
     "lx2.loc.gov",
     "openlibrary.org",
+    "covers.openlibrary.org",
     "www.googleapis.com",
+    "books.google.com",
+    "itunes.apple.com",
+    "api.crossref.org",
+    "api.openalex.org",
+    "images-na.ssl-images-amazon.com",
 }
 
 USER_AGENT = (

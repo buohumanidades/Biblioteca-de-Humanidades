@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buscador de Carátulas — Biblioteca de Humanidades</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --primary: #192e48;
+      --primary-hover: #122338;
+      --accent: #b88533;
+      --success: #0f766e;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --warning: #b45309;
+      --warning-bg: #fffbeb;
+      --warning-border: #fde68a;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 16px; margin-bottom: 20px;
+    }
+    .title-block h1 { margin: 0 0 6px; font-size: 1.6rem; color: var(--primary); letter-spacing: -0.02em; }
+    .title-block p { margin: 0; color: var(--text-muted); font-size: 0.94rem; max-width: 800px; }
+
+    .status-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; font-size: 0.81rem; font-weight: 600;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted);
+    }
+    .status-pill.ok { background: var(--success-bg); border-color: var(--success-border); color: var(--success); }
+    .status-pill.warn { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: 20px 22px; margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .card-title {
+      margin: 0; font-size: 1.08rem; color: var(--primary);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 999px;
+      background: var(--primary); color: #fff; font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; }
+
+    .notice-box {
+      display: none; padding: 12px 15px; border-radius: 10px;
+      border: 1px solid var(--warning-border); background: var(--warning-bg);
+      color: #78350f; font-size: 0.88rem; margin-bottom: 16px;
+    }
+    .notice-box.ok { border-color: var(--success-border); background: var(--success-bg); color: #065f46; }
+    .notice-box.visible { display: block; }
+
+    .load-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .dropzone {
+      border: 2px dashed var(--border-strong); border-radius: 10px; background: var(--surface-soft);
+      padding: 18px; display: flex; flex-direction: column; justify-content: space-between;
+      gap: 10px; transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover { border-color: var(--primary); background: #eff6ff; }
+    .dropzone h3 { margin: 0 0 4px; font-size: 0.96rem; color: var(--primary); }
+    .dropzone p { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid transparent;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+      background: var(--surface); color: var(--text);
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #0d5f59; }
+    .btn-warning { background: #d97706; color: #fff; }
+    .btn-warning:hover:not(:disabled) { background: #b45309; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #991b1b; }
+    .btn-outline { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-soft); border-color: var(--primary); }
+    .btn-sm { padding: 5px 10px; font-size: 0.81rem; }
+    .btn-lg { padding: 11px 20px; font-size: 0.95rem; }
+    .hidden-input { display: none; }
+
+    .loaded-files {
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .loaded-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.86rem; }
+    .loaded-label { font-weight: 700; color: var(--text-muted); min-width: 195px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+      border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
+    }
+    .pill.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+    .pill.muted { background: var(--surface-soft); color: var(--text-subtle); border-color: var(--border); }
+
+    .sources-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .source-check {
+      display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px;
+      border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft);
+      font-size: 0.86rem; cursor: pointer;
+    }
+    .source-check input { margin-top: 3px; accent-color: var(--primary); }
+    .source-tag {
+      display: inline-block; font-size: 0.71rem; font-weight: 700; padding: 1px 6px;
+      border-radius: 999px; margin-left: 4px; text-transform: uppercase;
+    }
+    .tag-proxy { background: #fef3c7; color: #92400e; }
+    .tag-direct { background: #dcfce7; color: #166534; }
+    .tag-caution { background: #fee2e2; color: #991b1b; }
+
+    .options-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-group label { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); }
+    .field-group input, .field-group select {
+      padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 8px;
+      font-size: 0.88rem; color: var(--text); background: var(--surface);
+    }
+    .checks-inline {
+      display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 14px;
+      font-size: 0.86rem; color: var(--text-muted);
+    }
+    .checks-inline label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+    .checks-inline input { accent-color: var(--primary); }
+
+    .progress-wrap { display: none; margin-top: 14px; }
+    .progress-wrap.visible { display: block; }
+    .progress-top { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; gap: 10px; }
+    .progress-track { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.2s ease; }
+
+    .error-box {
+      display: none; margin-top: 12px; padding: 11px 14px; border-radius: 8px;
+      background: var(--danger-bg); border: 1px solid var(--danger-border);
+      color: var(--danger); font-size: 0.88rem;
+    }
+    .error-box.visible { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; box-shadow: var(--shadow); }
+    .kpi-card.ok { border-color: var(--success-border); background: linear-gradient(180deg, #ecfdf5, #fff); }
+    .kpi-card.danger { border-color: var(--danger-border); background: linear-gradient(180deg, #fef2f2, #fff); }
+    .kpi-label { font-size: 0.77rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .kpi-value { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin: 4px 0 2px; }
+    .kpi-sub { font-size: 0.79rem; color: var(--text-subtle); }
+
+    .tabs-bar { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 7px 13px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: var(--text-muted); font-size: 0.87rem; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    .tab-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.76rem; margin-left: 5px; background: rgba(255,255,255,0.22); }
+    .tab-btn:not(.active) .tab-badge { background: #e2e8f0; color: var(--text); }
+
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .search-input {
+      flex: 1 1 260px; max-width: 440px; padding: 8px 12px;
+      border: 1px solid var(--border-strong); border-radius: 8px; font-size: 0.88rem;
+    }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { background: var(--surface-soft); color: var(--text-muted); font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    .cover-thumb {
+      width: 44px; height: 64px; object-fit: cover; border-radius: 4px;
+      border: 1px solid var(--border-strong); background: #e2e8f0; display: block;
+    }
+    .cover-link { display: inline-block; }
+    .src-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 700; background: #e2e8f0; color: var(--primary);
+      white-space: nowrap;
+    }
+    .pagination {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; margin-top: 12px; font-size: 0.85rem; color: var(--text-muted);
+    }
+
+    .section-hidden { display: none; }
+    .sub-card-highlight { border-left: 4px solid var(--accent); }
+    .info-callout {
+      padding: 12px 14px; border-radius: 9px; background: var(--surface-soft);
+      border: 1px solid var(--border); font-size: 0.86rem; color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-block">
+        <h1>Buscador de Carátulas de Libros (Multifuente)</h1>
+        <p>
+          Analiza <strong>libros1..N.json</strong>, agrupa ejemplares por obra única y busca carátulas verificadas en
+          <strong>Open Library, Google Books, Apple Books, Crossref, BNE y DNB</strong> (más cascada automática por ISBN)
+          generando <strong>caratulas.json</strong> listo para mostrarse automáticamente en <span class="mono">resultados.html</span>.
+        </p>
+      </div>
+      <div class="status-pills">
+        <span id="proxyPill" class="status-pill"><span class="dot"></span><span id="proxyPillText">Comprobando proxy local…</span></span>
+        <span id="fsPill" class="status-pill"><span class="dot"></span><span id="fsPillText">Modo descarga</span></span>
+      </div>
+    </header>
+
+    <div id="proxyNotice" class="notice-box"></div>
+
+    <!-- PASO 1: CARGA DE ARCHIVOS -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="step-num">1</span> Cargar catálogo (<span class="mono">libros1..N.json</span>)</h2>
+      </div>
+
+      <div class="load-grid">
+        <div class="dropzone" id="folderZone">
+          <div>
+            <h3>Opción recomendada: abrir carpeta del proyecto</h3>
+            <p>
+              Carga automáticamente <strong>libros1.json, libros2.json…</strong> y, si existen,
+              <strong>caratulas.json</strong> y <strong>caratulas_no_encontradas.json</strong> para reanudar sin repetir búsquedas,
+              autoguardando directo en disco.
+            </p>
+          </div>
+          <div class="btn-row">
+            <button id="btnDirectFolder" class="btn btn-success" type="button" style="display:none;">
+              Abrir carpeta (autoguardado directo)
+            </button>
+            <button id="btnFallbackFolder" class="btn btn-outline" type="button">
+              Seleccionar carpeta (solo lectura)
+            </button>
+            <input id="inputFolder" class="hidden-input" type="file" webkitdirectory directory multiple />
+          </div>
+        </div>
+
+        <div class="dropzone" id="manualZone">
+          <div>
+            <h3>Opción manual o arrastrar y soltar</h3>
+            <p>
+              Arrastra aquí <strong>libros1..N.json</strong> y opcionalmente un <strong>caratulas.json</strong> y/o
+              <strong>caratulas_no_encontradas.json</strong> previos para continuar donde lo dejaste.
+            </p>
+          </div>
+          <div class="btn-row">
+            <button id="btnPickLibros" class="btn btn-primary" type="button">Elegir libros1..N.json</button>
+            <button id="btnPickPrevCaratulas" class="btn btn-outline" type="button">caratulas.json previo</button>
+            <button id="btnPickPrevNotFound" class="btn btn-outline" type="button">no_encontradas previo</button>
+            <input id="inputLibros" class="hidden-input" type="file" accept=".json,application/json" multiple />
+            <input id="inputPrevCaratulas" class="hidden-input" type="file" accept=".json,application/json" />
+            <input id="inputPrevNotFound" class="hidden-input" type="file" accept=".json,application/json" />
+          </div>
+        </div>
+      </div>
+
+      <div class="loaded-files">
+        <div class="loaded-row">
+          <span class="loaded-label">libros1..N.json:</span>
+          <div id="librosPills"><span class="pill muted">Ninguno cargado</span></div>
+        </div>
+        <div class="loaded-row" id="prevCaratulasRow" style="display:none;">
+          <span class="loaded-label">caratulas.json previo:</span>
+          <div id="prevCaratulasPill"></div>
+        </div>
+        <div class="loaded-row" id="prevNotFoundRow" style="display:none;">
+          <span class="loaded-label">no_encontradas previo:</span>
+          <div id="prevNotFoundPill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PASO 2: FUENTES Y CONFIGURACIÓN -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="step-num">2</span> Fuentes, prioridad y validación</h2>
+      </div>
+
+      <div class="sources-grid">
+        <label class="source-check">
+          <input type="checkbox" id="srcOl" checked />
+          <span><strong>Open Library</strong> <span class="source-tag tag-direct">Directo</span><br /><small style="color:var(--text-subtle);">Carátulas directas + ISBN para cascada</small></span>
+        </label>
+        <label class="source-check">
+          <input type="checkbox" id="srcGbooks" checked />
+          <span><strong>Google Books</strong> <span class="source-tag tag-direct">Directo</span><br /><small style="color:var(--text-subtle);">Gran cobertura en español + ISBN</small></span>
+        </label>
+        <label class="source-check">
+          <input type="checkbox" id="srcApple" checked />
+          <span><strong>Apple Books (ES)</strong> <span class="source-tag tag-proxy">Proxy/Dir</span><br /><small style="color:var(--text-subtle);">Alta resolución en editoriales españolas</small></span>
+        </label>
+        <label class="source-check">
+          <input type="checkbox" id="srcCrossref" checked />
+          <span><strong>Crossref</strong> <span class="source-tag tag-direct">Directo</span><br /><small style="color:var(--text-subtle);">ISBN de monografías universitarias</small></span>
+        </label>
+        <label class="source-check">
+          <input type="checkbox" id="srcBne" checked />
+          <span><strong>BNE (España)</strong> <span class="source-tag tag-proxy">Proxy</span><br /><small style="color:var(--text-subtle);">Obtiene ISBN (MARC 020) → portada</small></span>
+        </label>
+        <label class="source-check">
+          <input type="checkbox" id="srcDnb" checked />
+          <span><strong>DNB (Alemania)</strong> <span class="source-tag tag-proxy">Proxy</span><br /><small style="color:var(--text-subtle);">ISBN europeo + servidor de portadas DNB</small></span>
+        </label>
+        <label class="source-check">
+          <input type="checkbox" id="srcOpac" />
+          <span><strong>OPAC UniOvi (ISBN)</strong> <span class="source-tag tag-caution">Opcional · 1500 ms</span><br /><small style="color:var(--text-subtle);">Solo si necesitas ISBN local (desactivado por defecto)</small></span>
+        </label>
+      </div>
+
+      <div class="options-grid">
+        <div class="field-group">
+          <label for="optScope">Ámbito y prioridad</label>
+          <select id="optScope">
+            <option value="hg_primero" selected>Todos (priorizar Sala HG y recientes)</option>
+            <option value="solo_hg">Solo Libre Acceso en Sala (HG)</option>
+            <option value="solo_deposito">Solo Depósito / Otros (no HG)</option>
+            <option value="original">Todos (orden original)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="optMinYear">Año mínimo (0 = todos)</label>
+          <input id="optMinYear" type="number" min="0" max="2030" step="1" value="0" />
+        </div>
+        <div class="field-group">
+          <label for="optMinConf">Coincidencia mínima (%)</label>
+          <input id="optMinConf" type="number" min="70" max="100" step="1" value="90" />
+        </div>
+        <div class="field-group">
+          <label for="optAutosaveEvery">Autoguardado cada (obras)</label>
+          <input id="optAutosaveEvery" type="number" min="1" max="500" step="1" value="25" />
+        </div>
+        <div class="field-group">
+          <label for="optLimit">Límite de obras únicas (0 = todas)</label>
+          <input id="optLimit" type="number" min="0" step="1" value="0" />
+        </div>
+        <div class="field-group">
+          <label for="optConcurrency">Concurrencia (hilos)</label>
+          <input id="optConcurrency" type="number" min="1" max="8" step="1" value="3" />
+        </div>
+      </div>
+
+      <div class="checks-inline">
+        <label>
+          <input type="checkbox" id="optSkipNotFound" checked />
+          <span>Saltar obras que ya estén en <span class="mono">caratulas_no_encontradas.json</span></span>
+        </label>
+        <label>
+          <input type="checkbox" id="optVerifyImg" checked />
+          <span>Verificar carga real de la imagen (descarta 1×1 y enlaces rotos)</span>
+        </label>
+      </div>
+
+      <div id="recoveryBanner" class="notice-box" style="margin-bottom:12px;"></div>
+
+      <div class="btn-row">
+        <button id="btnStart" class="btn btn-primary btn-lg" type="button" disabled>Iniciar búsqueda de carátulas</button>
+        <button id="btnPause" class="btn btn-warning" type="button" style="display:none;">Pausar</button>
+        <button id="btnStop" class="btn btn-danger" type="button" style="display:none;">Detener y guardar</button>
+        <span id="autosaveStatus" style="font-size:0.83rem; color:var(--success); font-weight:600;"></span>
+      </div>
+
+      <div id="errorBox" class="error-box"></div>
+
+      <div id="progressWrap" class="progress-wrap">
+        <div class="progress-top">
+          <span id="progressText">Preparando…</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+    </section>
+
+    <!-- PASO 3: RESULTADOS CON MINIATURAS -->
+    <section id="resultsSection" class="section-hidden">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><span class="step-num">3</span> Carátulas encontradas (<span class="mono">caratulas.json</span>)</h2>
+          <div class="btn-row">
+            <button id="btnSaveDisk" class="btn btn-success btn-sm" type="button" style="display:none;">Guardar en carpeta</button>
+            <button id="btnDlCaratulas" class="btn btn-primary btn-sm" type="button">Descargar caratulas.json</button>
+            <button id="btnDlNotFound" class="btn btn-outline btn-sm" type="button">Descargar caratulas_no_encontradas.json</button>
+            <button id="btnDlCsv" class="btn btn-outline btn-sm" type="button">Descargar informe (.csv)</button>
+          </div>
+        </div>
+
+        <div class="tabs-bar">
+          <button id="tabFound" class="tab-btn active" type="button">Con carátula <span id="badgeFound" class="tab-badge">0</span></button>
+          <button id="tabNotFound" class="tab-btn" type="button">Sin carátula <span id="badgeNotFound" class="tab-badge">0</span></button>
+        </div>
+
+        <div class="toolbar">
+          <input id="searchTableInput" class="search-input" type="search" placeholder="Filtrar por signatura, autor, título, ISBN o fuente…" />
+          <span id="tableInfo" style="font-size:0.84rem; color:var(--text-muted);"></span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Portada</th>
+                <th>Signatura</th>
+                <th>Autor</th>
+                <th>Título</th>
+                <th>Año</th>
+                <th>ISBN / Fuente</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span id="pageInfo"></span>
+          <div class="btn-row">
+            <button id="btnPrevPage" class="btn btn-outline btn-sm" type="button">← Anterior</button>
+            <button id="btnNextPage" class="btn btn-outline btn-sm" type="button">Siguiente →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PASO 4: USO EN LA WEB -->
+      <div class="card sub-card-highlight">
+        <div class="card-header">
+          <h2 class="card-title"><span class="step-num">4</span> Usar las carátulas en las búsquedas de la web</h2>
+          <div class="btn-row">
+            <button id="btnEmbedLibros" class="btn btn-outline btn-sm" type="button" disabled>
+              Opcional: incrustar campo «caratula» en libros1..N.json
+            </button>
+          </div>
+        </div>
+        <div class="info-callout">
+          <strong>Opción A (Recomendada — instantánea y sin modificar libros1..N.json):</strong>
+          copia el archivo <span class="mono">caratulas.json</span> generado en la raíz de la web (junto a <span class="mono">resultados.html</span> y <span class="mono">libros1..4.json</span>).
+          El buscador (<span class="mono">js/buscador.js</span>, <span class="mono">resultados.html</span> y <span class="mono">Encontrado.html</span>) lo carga automáticamente y muestra cada portada en las tarjetas de resultados.<br />
+          <strong>Opción B (Opcional):</strong> si prefieres que la URL viaje dentro de los propios <span class="mono">libros1..N.json</span>, pulsa el botón superior para generar los ficheros con el campo <span class="mono">caratula</span> incrustado.
+        </div>
+
+        <div id="embedResultsWrap" class="section-hidden">
+          <div class="btn-row" style="margin-bottom:12px;">
+            <button id="btnSaveEmbedDisk" class="btn btn-success btn-sm" type="button" style="display:none;">Guardar libros*.json modificados en carpeta</button>
+            <button id="btnDlEmbedAll" class="btn btn-primary btn-sm" type="button">Descargar libros*.json modificados</button>
+            <span id="embedSummaryText" style="font-size:0.86rem; font-weight:600; color:var(--success);"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fichero</th>
+                  <th>Estado</th>
+                  <th>Registros totales</th>
+                  <th>Con carátula añadida</th>
+                  <th>Tamaño final</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="embedFilesTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTES Y ESTADO GLOBAL
+      // =========================================================================
+      const OPENLIBRARY_URL = 'https://openlibrary.org/search.json';
+      const GOOGLE_BOOKS_URL = 'https://www.googleapis.com/books/v1/volumes';
+      const APPLE_BOOKS_URL = 'https://itunes.apple.com/search';
+      const CROSSREF_URL = 'https://api.crossref.org/works';
+      const BNE_SRU_URL = 'https://catalogo.bne.es/view/sru/34BNE_INST';
+      const DNB_SRU_URL = 'https://services.dnb.de/sru/dnb';
+      const OPAC_BASE_URL = 'https://absysweb.cpd.uniovi.es/cgi-bin/abnetopac';
+      const STORAGE_KEY = 'buobh_6_buscar_caratulas_autosave';
+
+      const STOPWORDS = new Set([
+        'de','la','el','en','los','las','del','y','a','por','para','con','una','un','unos','unas',
+        'sobre','al','entre','hacia','desde','sin','su','sus','se','que','o','u','e','ni',
+        'the','of','and','in','to','for','with','from','on','at','by','an','as',
+        'le','les','du','des','et','ou','dans','sur','pour','par','aux',
+        'der','die','das','und','von','zu','mit','im','ein','eine','dem','den',
+        'il','lo','gli','di','da','che','per','nel','nella','dei','degli','delle'
+      ]);
+      const PALABRAS_ES = new Set(['historia','estudios','sobre','siglo','espana','espanola','espanol','derecho','sociedad','cultura','politica','geografia','asturias','oviedo','madrid','ciudad','guerra','iglesia','arte','literatura','lengua','filosofia','musica','teatro','poesia','novela','obra','obras','vida','tiempo','mundo','mujer','mujeres','edad','media','moderna','contemporanea','introduccion','manual','teoria','analisis','ensayo','diccionario','actas','edicion']);
+      const PALABRAS_DE = new Set(['geschichte','studien','uber','und','der','die','das','von','zur','aus','mit','fur','zwischen','jahrhundert','deutschland','deutsche','gesellschaft','politik','literatur','philosophie','kunst','werke','leben','zeit','welt','stadt','krieg','kirche','mittelalter','einfuhrung','handbuch','sprache','kultur']);
+      const PALABRAS_EN = new Set(['history','studies','study','about','between','century','society','culture','politics','political','geography','literature','philosophy','language','music','theatre','poetry','novel','works','life','time','world','women','city','war','church','middle','ages','modern','contemporary','ancient','introduction','handbook','companion','theory','analysis','essays','dictionary','english','american','british','european']);
+      const PALABRAS_FR = new Set(['histoire','etudes','etude','dans','pour','avec','chez','entre','siecle','france','francaise','societe','politique','litterature','philosophie','art','oeuvres','vie','temps','monde','femmes','ville','guerre','eglise','moyen','age','moderne','contemporaine','introduction','essai','dictionnaire','langue']);
+      const RE_GUIAS_SPAM = /\b(resumen|summary|study\s+guide|guia\s+de\s+lectura|guia\s+de\s+estudio|cuaderno\s+de\s+actividades|workbook|cliffnotes|sparknotes|bookrags|flashcards|coloring\s+book)\b/i;
+
+      const $ = (id) => document.getElementById(id);
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const yieldToUI = () => new Promise((r) => setTimeout(r, 0));
+      const fmtNum = (n) => Number(n || 0).toLocaleString('es-ES');
+      const fmtBytes = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(2)} MB`;
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      const state = {
+        proxyAvailable: false,
+        proxyBase: '',
+        dirHandle: null,
+        librosFiles: [],          // [{ num, name, file, handle }]
+        prevCaratulasFile: null,
+        prevNotFoundFile: null,
+        running: false,
+        paused: false,
+        stopRequested: false,
+        minConfianza: 0.90,
+        verifyImg: true,
+        // Mapa principal persistido en caratulas.json: clave -> url
+        porObra: new Map(),
+        // Metadatos enriquecidos para vista/CSV: array de { clave, url, isbn, fuente, conf, titulo, autor, fecha, signatura, ejemplares }
+        foundList: [],
+        foundByKey: new Map(),
+        // No encontradas: clave -> { clave, titulo, autor, fecha, signatura, ejemplares }
+        notFoundMap: new Map(),
+        notFoundList: [],
+        activeTab: 'found',
+        page: 1,
+        pageSize: 40,
+        embedEntries: []
+      };
+
+      function showError(msg) {
+        const box = $('errorBox');
+        if (!msg) { box.textContent = ''; box.classList.remove('visible'); return; }
+        box.textContent = msg;
+        box.classList.add('visible');
+      }
+
+      function setProgress(pct, text) {
+        $('progressWrap').classList.add('visible');
+        const c = Math.max(0, Math.min(100, Math.round(pct)));
+        $('progressFill').style.width = `${c}%`;
+        $('progressPct').textContent = `${c}%`;
+        $('progressText').textContent = text;
+      }
+
+      // =========================================================================
+      // CLAVE CANÓNICA IDÉNTICA A js/buscador.js (generarClavesCaratula)
+      // =========================================================================
+      function aAscii(texto) {
+        return String(texto || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x00-\x7f]/g, '');
+      }
+      function normalizarTexto(texto) {
+        return aAscii(String(texto || '').toLowerCase()).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      function normalizarCompacto(texto) {
+        return normalizarTexto(texto).replace(/\s+/g, '');
+      }
+      function extraerAnio(texto) {
+        const m = String(texto || '').match(/\b(1[4-9]\d{2}|20\d{2})\b/);
+        return m ? m[1] : '';
+      }
+      function extraerApellidoClave(autor) {
+        let a = String(autor || '').trim();
+        if (!a) return '';
+        a = a.replace(/\b\d{4}\s*-\s*(\d{4})?\b/g, ' ').replace(/\([^)]*\)/g, ' ');
+        a = a.replace(/\b(ed\.?|eds\.?|dir\.?|coord\.?|comp\.?|tr\.?|trad\.?)\b/gi, ' ');
+        a = a.replace(/\s+/g, ' ').replace(/^[ ,.;:\-]+|[ ,.;:\-]+$/g, '');
+        if (!a) return '';
+        let primer = a.includes(',') ? a.split(',')[0].trim() : a.split(/\s+/).slice(-1)[0];
+        primer = primer.replace(/^(de la|de los|de las|de|del|van|von|di|da|du|le|la)\s+/i, '').trim();
+        const limpio = String(primer)
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .trim();
+        const toks = limpio.split(/\s+/).filter((w) => w.length >= 3);
+        return toks[0] || limpio.replace(/\s+/g, '');
+      }
+      function normalizarTituloClave(titulo) {
+        let t = String(titulo || '').trim();
+        if (t.includes('/')) {
+          const partes = t.split(/\s*\/\s*/);
+          const antes = (partes[0] || '').trim();
+          const despues = (partes[1] || '').trim();
+          if (antes.length >= 12 && !/^\d{2,4}\b/.test(despues)) {
+            t = antes;
+          }
+        }
+        return t
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+          .slice(0, 60);
+      }
+      function generarClavesCaratula(titulo, autor, fecha) {
+        const t = normalizarTituloClave(titulo);
+        if (!t) return { conAnio: '', sinAnio: '' };
+        const a = extraerApellidoClave(autor);
+        const y = extraerAnio(fecha);
+        return { conAnio: `${t}|${a}|${y}`, sinAnio: `${t}|${a}` };
+      }
+
+      // =========================================================================
+      // LIMPIEZA DE TÍTULOS, IDIOMA, ISBN Y VALIDACIÓN DE CANDIDATOS
+      // =========================================================================
+      function limpiarTituloParaBusqueda(titulo) {
+        let t = String(titulo || '').replace(/[\r\n\t]+/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (t.includes('/')) {
+          const partes = t.split(/\s*\/\s*/);
+          const antes = (partes[0] || '').trim();
+          const despues = (partes[1] || '').trim();
+          if (antes.length >= 8 && !/^\d{2,4}\b/.test(despues)) t = antes;
+        }
+        t = t.replace(/\s*[:;\/,\-–—]+\s*$/, '').trim();
+        return t;
+      }
+
+      function construirConsultaTitulo(tituloOrig) {
+        const limpio = limpiarTituloParaBusqueda(tituloOrig);
+        // Si tiene subtítulo largo tras ':', probamos primero el título principal
+        const principal = limpio.includes(':') && limpio.split(':')[0].trim().length >= 10
+          ? limpio.split(':')[0].trim()
+          : limpio;
+        let toks = principal.replace(/[«»“”"'()\[\]{}¿?¡!.:;,_/\\|–—\-]+/g, ' ').split(/\s+/).filter(Boolean);
+        // Si el título original parecía truncado (~56-62 chars), quitamos la última palabra incompleta
+        if (String(tituloOrig || '').trim().length >= 56 && String(tituloOrig || '').trim().length <= 63 && toks.length > 3) {
+          toks = toks.slice(0, -1);
+        }
+        const frase = toks.slice(0, 9).join(' ').trim();
+        const significativas = toks.filter((w) => {
+          const n = normalizarTexto(w);
+          return n.length >= 3 && !STOPWORDS.has(n);
+        });
+        return {
+          limpio,
+          principal,
+          frase: frase || limpio,
+          palabrasClave: significativas.slice(0, 6).join(' ')
+        };
+      }
+
+      function detectarIdioma(titulo) {
+        const toks = normalizarTexto(titulo).split(' ').filter(Boolean);
+        const scores = { es: 0, de: 0, en: 0, fr: 0 };
+        for (const w of toks) {
+          if (PALABRAS_ES.has(w)) scores.es += 2;
+          if (PALABRAS_DE.has(w)) scores.de += 2;
+          if (PALABRAS_EN.has(w)) scores.en += 2;
+          if (PALABRAS_FR.has(w)) scores.fr += 2;
+        }
+        let best = 'es', bestV = 0;
+        for (const [k, v] of Object.entries(scores)) {
+          if (v > bestV) { best = k; bestV = v; }
+        }
+        return best;
+      }
+
+      function limpiarIsbn(raw) {
+        const s = String(raw || '').toUpperCase().replace(/[^0-9X]/g, '');
+        if (/^\d{13}$/.test(s) && (s.startsWith('978') || s.startsWith('979'))) return s;
+        if (/^\d{9}[\dX]$/.test(s)) return s;
+        return '';
+      }
+
+      function isbn13a10(isbn) {
+        const s = limpiarIsbn(isbn);
+        if (s.length === 10) return s;
+        if (s.length !== 13 || !s.startsWith('978')) return '';
+        const core = s.slice(3, 12);
+        let sum = 0;
+        for (let i = 0; i < 9; i++) sum += parseInt(core[i], 10) * (10 - i);
+        const rem = (11 - (sum % 11)) % 11;
+        return core + (rem === 10 ? 'X' : String(rem));
+      }
+
+      function normalizarUrlImagen(url) {
+        let u = String(url || '').trim();
+        if (!u) return '';
+        if (u.startsWith('//')) u = 'https:' + u;
+        if (u.startsWith('http://')) u = 'https://' + u.slice(7);
+        if (u.includes('books.google.com/books/content')) {
+          u = u.replace(/&edge=curl/gi, '');
+        }
+        if (u.includes('mzstatic.com/image/thumb/')) {
+          u = u.replace(/\/\d+x\d+bb\./i, '/300x300bb.');
+        }
+        return /^https:\/\//i.test(u) ? u : '';
+      }
+
+      function coincideAutor(autorCatalogo, autoresCand) {
+        const ap = extraerApellidoClave(autorCatalogo);
+        if (!ap || ap.length < 3) return { tieneAutorCat: false, ok: false };
+        const lista = Array.isArray(autoresCand) ? autoresCand : [autoresCand];
+        const textoAut = normalizarTexto(lista.filter(Boolean).join(' '));
+        if (!textoAut) return { tieneAutorCat: true, tieneAutorCand: false, ok: false };
+        if (textoAut.includes(ap)) return { tieneAutorCat: true, tieneAutorCand: true, ok: true };
+        // Comprobación secundaria por intersección de tokens del autor (>= 3 letras)
+        const t1 = new Set(normalizarTexto(autorCatalogo).split(' ').filter((w) => w.length >= 3 && !STOPWORDS.has(w)));
+        const t2 = new Set(textoAut.split(' ').filter((w) => w.length >= 3 && !STOPWORDS.has(w)));
+        let inter = 0;
+        for (const w of t1) if (t2.has(w)) inter++;
+        const ratio = t1.size && t2.size ? inter / Math.min(t1.size, t2.size) : 0;
+        return { tieneAutorCat: true, tieneAutorCand: true, ok: ratio >= 0.5 };
+      }
+
+      function tokensSignificativos(texto) {
+        return normalizarTexto(texto)
+          .split(' ')
+          .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+      }
+
+      function evaluarCandidatoCaratula(cand, obra) {
+        const titCandRaw = String(cand.titulo || '').trim();
+        if (!titCandRaw || titCandRaw.length < 3) return null;
+
+        // Rechazar guías de lectura / resúmenes si no están en el título del catálogo
+        if (RE_GUIAS_SPAM.test(titCandRaw) && !RE_GUIAS_SPAM.test(obra.titulo)) return null;
+
+        const titCatLimpio = limpiarTituloParaBusqueda(obra.titulo);
+        const titCatMain = titCatLimpio.includes(':') && titCatLimpio.split(':')[0].trim().length >= 8
+          ? titCatLimpio.split(':')[0].trim()
+          : titCatLimpio;
+        const titCandLimpio = limpiarTituloParaBusqueda(titCandRaw);
+        const titCandMain = titCandLimpio.includes(':') && titCandLimpio.split(':')[0].trim().length >= 8
+          ? titCandLimpio.split(':')[0].trim()
+          : titCandLimpio;
+
+        // 1. Verificación estricta de autor (clave para evitar portadas equivocadas)
+        const autCheck = coincideAutor(obra.autor, cand.autores);
+        if (autCheck.tieneAutorCat && autCheck.tieneAutorCand && !autCheck.ok) {
+          return null;
+        }
+
+        // 2. Similitud de título (exacto/prefijo o solapamiento bidireccional de palabras clave)
+        const catC = normalizarCompacto(titCatLimpio);
+        const catMainC = normalizarCompacto(titCatMain);
+        const candC = normalizarCompacto(titCandLimpio);
+        const candMainC = normalizarCompacto(titCandMain);
+        if (!catC || !candC) return null;
+
+        let score = 0;
+        const prefLen = Math.min(catC.length, 40);
+        if (candC === catC || candMainC === catMainC) {
+          score = 0.96;
+        } else if (catC.length >= 14 && (candC.startsWith(catC) || catC.startsWith(candC))) {
+          score = 0.93;
+        } else if (prefLen >= 18 && (candC.startsWith(catC.slice(0, prefLen)) || catC.startsWith(candC.slice(0, Math.min(candC.length, prefLen))))) {
+          score = 0.89;
+        } else {
+          const tCat = tokensSignificativos(titCatMain);
+          const tCand = tokensSignificativos(titCandMain);
+          if (!tCat.length || !tCand.length) return null;
+          const setCand = new Set(tCand);
+          const setCat = new Set(tCat);
+          let hitsCat = 0;
+          for (const w of tCat) {
+            if (setCand.has(w)) hitsCat++;
+            else if (w.length >= 4 && tCand.some((cw) => cw.startsWith(w) || w.startsWith(cw))) hitsCat += 0.85;
+          }
+          let hitsCand = 0;
+          for (const w of tCand) {
+            if (setCat.has(w)) hitsCand++;
+            else if (w.length >= 4 && tCat.some((cw) => cw.startsWith(w) || w.startsWith(cw))) hitsCand += 0.85;
+          }
+          const recall = hitsCat / tCat.length;
+          const precision = hitsCand / tCand.length;
+          if (recall < 0.72 || precision < 0.55) return null;
+          const f1 = (2 * recall * precision) / (recall + precision);
+          score = 0.56 + f1 * 0.36;
+        }
+
+        // Si el catálogo tiene autor pero el candidato NO trae metadatos de autor, exigimos título muy sólido
+        if (autCheck.tieneAutorCat && !autCheck.tieneAutorCand) {
+          const tCat = tokensSignificativos(titCatMain);
+          if (tCat.length < 3 || score < 0.90) return null;
+          score -= 0.04;
+        } else if (autCheck.ok) {
+          score += 0.08;
+        }
+
+        // 3. Bonificación por año de publicación
+        const a1 = extraerAnio(obra.fecha);
+        const a2 = extraerAnio(cand.anio);
+        if (a1 && a2) {
+          const diff = Math.abs(parseInt(a1, 10) - parseInt(a2, 10));
+          if (diff === 0) score += 0.05;
+          else if (diff <= 3) score += 0.02;
+          else if (diff > 30 && score < 0.94) score -= 0.03;
+        }
+
+        const finalScore = Math.min(1.0, Number(score.toFixed(3)));
+        if (finalScore < state.minConfianza) return null;
+
+        return {
+          score: finalScore,
+          coverUrl: normalizarUrlImagen(cand.coverUrl || ''),
+          isbns: (cand.isbns || []).map(limpiarIsbn).filter(Boolean),
+          fuente: cand.fuente || 'externo'
+        };
+      }
+
+      // =========================================================================
+      // VERIFICACIÓN REAL DE IMAGEN EN NAVEGADOR (DESCARTA 1x1 Y ROTAS)
+      // =========================================================================
+      function verificarImagenCarga(url, timeoutMs = 8000) {
+        return new Promise((resolve) => {
+          const clean = normalizarUrlImagen(url);
+          if (!clean) { resolve(false); return; }
+          if (!state.verifyImg) { resolve(true); return; }
+          const img = new Image();
+          img.referrerPolicy = 'no-referrer';
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            img.onload = null;
+            img.onerror = null;
+            resolve(ok);
+          };
+          const timer = setTimeout(() => finish(false), timeoutMs);
+          img.onload = () => {
+            const w = img.naturalWidth || 0;
+            const h = img.naturalHeight || 0;
+            // Descartar píxeles 1x1 (Amazon/OpenLibrary) o iconos minúsculos
+            finish(w >= 45 && h >= 55);
+          };
+          img.onerror = () => finish(false);
+          img.src = clean;
+        });
+      }
+
+      // =========================================================================
+      // CLIENTE HTTP CON LIMITADOR POR DOMINIO + BACKOFF GOOGLE BOOKS 429
+      // =========================================================================
+      class RateLimiter {
+        constructor(minMs, serial = false) {
+          this.minMs = minMs;
+          this.serial = serial;
+          this.nextAt = 0;
+          this.chain = Promise.resolve();
+        }
+        boostBackoff(extraMs) {
+          this.minMs = Math.min(4000, Math.max(this.minMs + 300, extraMs));
+          this.nextAt = Math.max(this.nextAt, Date.now() + extraMs);
+        }
+        async schedule(task) {
+          if (!this.serial) {
+            const now = Date.now();
+            const target = Math.max(now, this.nextAt);
+            this.nextAt = target + this.minMs;
+            const delta = target - now;
+            if (delta > 0) await sleep(delta);
+            return await task();
+          }
+          const run = this.chain.then(async () => {
+            const delta = this.nextAt - Date.now();
+            if (delta > 0) await sleep(delta);
+            try {
+              return await task();
+            } finally {
+              this.nextAt = Date.now() + this.minMs;
+            }
+          });
+          this.chain = run.catch(() => {});
+          return run;
+        }
+      }
+
+      const limiters = new Map();
+      function getLimiter(host) {
+        if (!limiters.has(host)) {
+          const esUniovi = host.includes('uniovi');
+          let ms = 250;
+          if (esUniovi) ms = 1500;
+          else if (host.includes('googleapis')) ms = 550;
+          else if (host.includes('itunes.apple.com')) ms = 400;
+          else if (host.includes('openlibrary')) ms = 220;
+          else if (host.includes('crossref')) ms = 200;
+          limiters.set(host, new RateLimiter(ms, esUniovi));
+        }
+        return limiters.get(host);
+      }
+
+      async function fetchText(url) {
+        const host = new URL(url).hostname;
+        const directCors = host === 'openlibrary.org' || host === 'www.googleapis.com' || host === 'api.crossref.org';
+        const target = (state.proxyAvailable && !directCors)
+          ? `${state.proxyBase || ''}/proxy?url=${encodeURIComponent(url)}`
+          : url;
+        const lim = getLimiter(host);
+        return lim.schedule(async () => {
+          if (state.stopRequested) return '';
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 16000);
+          try {
+            const resp = await fetch(target, { signal: ctrl.signal });
+            if (resp.status === 429) {
+              lim.boostBackoff(2500);
+              return '';
+            }
+            if (!resp.ok) return '';
+            return await resp.text();
+          } catch (_) {
+            return '';
+          } finally {
+            clearTimeout(timer);
+          }
+        });
+      }
+
+      // =========================================================================
+      // CASCADA DE PORTADAS POR ISBN (MULTIFUENTE)
+      // =========================================================================
+      async function buscarCaratulaPorIsbns(isbns) {
+        const unicos = Array.from(new Set((isbns || []).map(limpiarIsbn).filter(Boolean))).slice(0, 5);
+        for (const isbn of unicos) {
+          if (state.stopRequested) return null;
+
+          // 1. Open Library Covers por ISBN (?default=false devuelve 404 real si no existe)
+          const olUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
+          if (await verificarImagenCarga(olUrl)) {
+            return { url: olUrl, isbn, via: 'isbn:openlibrary' };
+          }
+
+          // 2. Google Books API por ISBN (solo acepta imageLinks reales, nunca placeholders grises)
+          try {
+            const gbTxt = await fetchText(`${GOOGLE_BOOKS_URL}?q=isbn:${encodeURIComponent(isbn)}&maxResults=2&fields=items(volumeInfo(imageLinks))`);
+            if (gbTxt) {
+              const gbData = JSON.parse(gbTxt);
+              for (const it of (gbData.items || [])) {
+                const links = (it.volumeInfo && it.volumeInfo.imageLinks) || {};
+                const u = normalizarUrlImagen(links.thumbnail || links.smallThumbnail || '');
+                if (u && await verificarImagenCarga(u)) {
+                  return { url: u, isbn, via: 'isbn:googlebooks' };
+                }
+              }
+            }
+          } catch (_) {}
+
+          // 3. Deutsche Nationalbibliothek / VLB (muy bueno para fondo europeo/académico)
+          const dnbUrl = `https://portal.dnb.de/opac/mvb/cover?isbn=${isbn}`;
+          if (await verificarImagenCarga(dnbUrl)) {
+            return { url: dnbUrl, isbn, via: 'isbn:dnb' };
+          }
+
+          // 4. Amazon por ISBN-10 (1x1 transparente descartado por verificarImagenCarga)
+          const isbn10 = isbn13a10(isbn);
+          if (isbn10) {
+            const amzUrl = `https://images-na.ssl-images-amazon.com/images/P/${isbn10}.01.LZZZZZZZ.jpg`;
+            if (await verificarImagenCarga(amzUrl)) {
+              return { url: amzUrl, isbn, via: 'isbn:amazon' };
+            }
+          }
+        }
+        return null;
+      }
+
+      // =========================================================================
+      // BUSCADORES POR FUENTE
+      // =========================================================================
+      const domParser = new DOMParser();
+      const escaparCql = (t) => String(t || '').replace(/["\\]/g, ' ').trim();
+
+      async function buscarEnOpenLibrary(obra, consulta) {
+        const ap = extraerApellidoClave(obra.autor);
+        const p = new URLSearchParams({
+          title: consulta.frase,
+          limit: '8',
+          fields: 'title,subtitle,author_name,first_publish_year,cover_i,isbn'
+        });
+        if (ap) p.set('author', ap);
+        const txt = await fetchText(`${OPENLIBRARY_URL}?${p.toString()}`);
+        if (!txt) return { best: null, isbns: [] };
+        let data;
+        try { data = JSON.parse(txt); } catch (_) { return { best: null, isbns: [] }; }
+
+        const validados = [];
+        for (const d of (data.docs || [])) {
+          const tit = d.subtitle ? `${d.title || ''} : ${d.subtitle}` : (d.title || '');
+          const coverUrl = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : '';
+          const ev = evaluarCandidatoCaratula({
+            titulo: tit,
+            autores: d.author_name || [],
+            anio: String(d.first_publish_year || ''),
+            coverUrl,
+            isbns: Array.isArray(d.isbn) ? d.isbn.slice(0, 6) : [],
+            fuente: 'openlibrary'
+          }, obra);
+          if (ev) validados.push(ev);
+        }
+        validados.sort((a, b) => (Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))) || (b.score - a.score));
+
+        const isbns = [];
+        for (const v of validados) {
+          if (v.coverUrl && await verificarImagenCarga(v.coverUrl)) {
+            return { best: { url: v.coverUrl, isbn: v.isbns[0] || '', fuente: 'openlibrary', conf: v.score }, isbns };
+          }
+          isbns.push(...v.isbns);
+        }
+        return { best: null, isbns };
+      }
+
+      async function buscarEnGoogleBooks(obra, consulta) {
+        const ap = extraerApellidoClave(obra.autor);
+        const q = `intitle:"${escaparCql(consulta.frase)}"` + (ap ? ` inauthor:${escaparCql(ap)}` : '');
+        const p = new URLSearchParams({
+          q,
+          maxResults: '8',
+          printType: 'books',
+          fields: 'items(volumeInfo(title,subtitle,authors,publishedDate,imageLinks,industryIdentifiers))'
+        });
+        const txt = await fetchText(`${GOOGLE_BOOKS_URL}?${p.toString()}`);
+        if (!txt) return { best: null, isbns: [] };
+        let data;
+        try { data = JSON.parse(txt); } catch (_) { return { best: null, isbns: [] }; }
+
+        const validados = [];
+        for (const it of (data.items || [])) {
+          const v = it.volumeInfo || {};
+          const tit = v.subtitle ? `${v.title || ''} : ${v.subtitle}` : (v.title || '');
+          const links = v.imageLinks || {};
+          const coverUrl = links.thumbnail || links.smallThumbnail || '';
+          const isbns = (v.industryIdentifiers || [])
+            .filter((x) => x && (x.type === 'ISBN_13' || x.type === 'ISBN_10'))
+            .map((x) => x.identifier);
+          const ev = evaluarCandidatoCaratula({
+            titulo: tit,
+            autores: v.authors || [],
+            anio: v.publishedDate || '',
+            coverUrl,
+            isbns,
+            fuente: 'googlebooks'
+          }, obra);
+          if (ev) validados.push(ev);
+        }
+        validados.sort((a, b) => (Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))) || (b.score - a.score));
+
+        const isbns = [];
+        for (const v of validados) {
+          if (v.coverUrl && await verificarImagenCarga(v.coverUrl)) {
+            return { best: { url: v.coverUrl, isbn: v.isbns[0] || '', fuente: 'googlebooks', conf: v.score }, isbns };
+          }
+          isbns.push(...v.isbns);
+        }
+        return { best: null, isbns };
+      }
+
+      async function buscarEnAppleBooks(obra, consulta) {
+        const ap = extraerApellidoClave(obra.autor);
+        const term = `${consulta.frase} ${ap}`.trim();
+        const p = new URLSearchParams({ term, media: 'ebook', entity: 'ebook', country: 'es', limit: '8' });
+        const txt = await fetchText(`${APPLE_BOOKS_URL}?${p.toString()}`);
+        if (!txt) return { best: null, isbns: [] };
+        let data;
+        try { data = JSON.parse(txt); } catch (_) { return { best: null, isbns: [] }; }
+
+        const validados = [];
+        for (const r of (data.results || [])) {
+          const ev = evaluarCandidatoCaratula({
+            titulo: r.trackName || '',
+            autores: r.artistName ? [r.artistName] : [],
+            anio: r.releaseDate || '',
+            coverUrl: r.artworkUrl100 || r.artworkUrl60 || '',
+            isbns: [],
+            fuente: 'applebooks'
+          }, obra);
+          if (ev) validados.push(ev);
+        }
+        validados.sort((a, b) => b.score - a.score);
+        for (const v of validados) {
+          if (v.coverUrl && await verificarImagenCarga(v.coverUrl)) {
+            return { best: { url: v.coverUrl, isbn: '', fuente: 'applebooks', conf: v.score }, isbns: [] };
+          }
+        }
+        return { best: null, isbns: [] };
+      }
+
+      async function buscarEnCrossref(obra, consulta) {
+        const ap = extraerApellidoClave(obra.autor);
+        const p = new URLSearchParams({
+          'query.title': consulta.frase,
+          filter: 'type:book,type:monograph,type:edited-book',
+          rows: '5',
+          select: 'title,author,issued,ISBN'
+        });
+        if (ap) p.set('query.author', ap);
+        const txt = await fetchText(`${CROSSREF_URL}?${p.toString()}`);
+        if (!txt) return { best: null, isbns: [] };
+        let data;
+        try { data = JSON.parse(txt); } catch (_) { return { best: null, isbns: [] }; }
+
+        const isbns = [];
+        for (const item of ((data.message && data.message.items) || [])) {
+          const tit = Array.isArray(item.title) ? (item.title[0] || '') : '';
+          const autores = (item.author || []).map((a) => [a.given, a.family].filter(Boolean).join(' '));
+          const anio = item.issued && item.issued['date-parts'] && item.issued['date-parts'][0]
+            ? String(item.issued['date-parts'][0][0] || '')
+            : '';
+          const ev = evaluarCandidatoCaratula({
+            titulo: tit,
+            autores,
+            anio,
+            coverUrl: '',
+            isbns: Array.isArray(item.ISBN) ? item.ISBN : [],
+            fuente: 'crossref'
+          }, obra);
+          if (ev && ev.isbns.length) isbns.push(...ev.isbns);
+        }
+        return { best: null, isbns };
+      }
+
+      function extraerCandidatosMarcXmlConIsbn(xmlText, fuente) {
+        if (!xmlText) return [];
+        const doc = domParser.parseFromString(xmlText, 'application/xml');
+        if (doc.querySelector('parsererror')) return [];
+        const records = doc.getElementsByTagNameNS('*', 'record');
+        const cands = [];
+        for (const rec of records) {
+          const dfs = rec.getElementsByTagNameNS('*', 'datafield');
+          let tA = '', tB = '', aut = '', anio = '';
+          const isbns = [];
+          for (const df of dfs) {
+            const tag = df.getAttribute('tag');
+            const sfs = df.getElementsByTagNameNS('*', 'subfield');
+            if (tag === '245') {
+              for (const sf of sfs) {
+                const code = sf.getAttribute('code');
+                const val = (sf.textContent || '').trim();
+                if (code === 'a') tA += (tA ? ' ' : '') + val;
+                else if (code === 'b') tB += (tB ? ' ' : '') + val;
+              }
+            } else if ((tag === '100' || tag === '110' || tag === '700') && !aut) {
+              for (const sf of sfs) {
+                if (sf.getAttribute('code') === 'a') { aut = (sf.textContent || '').trim(); break; }
+              }
+            } else if ((tag === '260' || tag === '264') && !anio) {
+              for (const sf of sfs) {
+                if (sf.getAttribute('code') === 'c') { anio = extraerAnio(sf.textContent); break; }
+              }
+            } else if (tag === '020') {
+              for (const sf of sfs) {
+                if (sf.getAttribute('code') === 'a') {
+                  const m = String(sf.textContent || '').match(/[0-9][0-9\- ]{8,16}[0-9Xx]/);
+                  if (m) {
+                    const clean = limpiarIsbn(m[0]);
+                    if (clean) isbns.push(clean);
+                  }
+                }
+              }
+            }
+          }
+          const titulo = tB ? `${tA.replace(/[:\/\s]+$/, '')} : ${tB}` : tA;
+          if (titulo.trim().length >= 4 && isbns.length) {
+            cands.push({ titulo: titulo.trim(), autores: aut ? [aut] : [], anio, coverUrl: '', isbns, fuente });
+          }
+        }
+        return cands;
+      }
+
+      async function buscarIsbnEnBne(obra, consulta) {
+        if (!state.proxyAvailable) return { best: null, isbns: [] };
+        const ap = extraerApellidoClave(obra.autor);
+        const cql = ap
+          ? `alma.title="${escaparCql(consulta.frase)}" and alma.creator="${escaparCql(ap)}"`
+          : `alma.title="${escaparCql(consulta.frase)}"`;
+        const p = new URLSearchParams({
+          version: '1.2', operation: 'searchRetrieve', recordSchema: 'marcxml', maximumRecords: '8', query: cql
+        });
+        const xml = await fetchText(`${BNE_SRU_URL}?${p.toString()}`);
+        const isbns = [];
+        for (const c of extraerCandidatosMarcXmlConIsbn(xml, 'bne')) {
+          const ev = evaluarCandidatoCaratula(c, obra);
+          if (ev && ev.isbns.length) isbns.push(...ev.isbns);
+        }
+        return { best: null, isbns };
+      }
+
+      async function buscarIsbnEnDnb(obra, consulta) {
+        if (!state.proxyAvailable) return { best: null, isbns: [] };
+        const ap = extraerApellidoClave(obra.autor);
+        const cql = ap
+          ? `tit="${escaparCql(consulta.frase)}" and per="${escaparCql(ap)}"`
+          : `tit all "${escaparCql(consulta.frase)}"`;
+        const p = new URLSearchParams({
+          version: '1.1', operation: 'searchRetrieve', recordSchema: 'MARC21-xml', maximumRecords: '8', query: cql
+        });
+        const xml = await fetchText(`${DNB_SRU_URL}?${p.toString()}`);
+        const isbns = [];
+        for (const c of extraerCandidatosMarcXmlConIsbn(xml, 'dnb')) {
+          const ev = evaluarCandidatoCaratula(c, obra);
+          if (ev && ev.isbns.length) isbns.push(...ev.isbns);
+        }
+        return { best: null, isbns };
+      }
+
+      async function buscarIsbnEnOpac(obra) {
+        if (!state.proxyAvailable) return { best: null, isbns: [] };
+        const sig = String(obra.signatura || '').trim();
+        if (!sig || sig.toUpperCase().startsWith('EXP') || sig.includes(' ')) return { best: null, isbns: [] };
+        const sigFmt = `(${sig.replace(/\//g, '!')}.t852.)`;
+        const html = await fetchText(`${OPAC_BASE_URL}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(sigFmt)}&subcat=BH`);
+        if (!html) return { best: null, isbns: [] };
+        const doc = domParser.parseFromString(html, 'text/html');
+        // Solo extraemos ISBN directamente si hay un único libro con esa signatura
+        const els245 = doc.querySelectorAll('.js-T245');
+        if (els245.length !== 1) return { best: null, isbns: [] };
+        const isbns = [];
+        const matches = html.match(/\b(?:97[89][-\s]?)?\d{1,5}[-\s]?\d{1,7}[-\s]?\d{1,7}[-\s]?[\dX]\b/gi) || [];
+        for (const m of matches) {
+          const c = limpiarIsbn(m);
+          if (c && !isbns.includes(c)) isbns.push(c);
+        }
+        return { best: null, isbns: isbns.slice(0, 4) };
+      }
+
+      function ordenarFuentesPorIdioma(activas, idioma) {
+        const prefs = {
+          es: ['openlibrary', 'googlebooks', 'applebooks', 'bne', 'crossref', 'dnb', 'opac'],
+          de: ['dnb', 'openlibrary', 'googlebooks', 'crossref', 'applebooks', 'bne', 'opac'],
+          en: ['openlibrary', 'googlebooks', 'crossref', 'applebooks', 'dnb', 'bne', 'opac'],
+          fr: ['openlibrary', 'googlebooks', 'applebooks', 'crossref', 'dnb', 'bne', 'opac']
+        };
+        const orden = prefs[idioma] || prefs.es;
+        return orden.filter((f) => activas.includes(f));
+      }
+
+      async function resolverCaratulaObra(obra, fuentesActivas) {
+        const consulta = construirConsultaTitulo(obra.titulo);
+        if (!consulta.frase || consulta.frase.length < 3) return null;
+
+        const orden = ordenarFuentesPorIdioma(fuentesActivas, detectarIdioma(obra.titulo));
+        const isbnsAcumulados = [];
+
+        for (const f of orden) {
+          if (state.stopRequested) return null;
+          let r = null;
+          if (f === 'openlibrary') r = await buscarEnOpenLibrary(obra, consulta);
+          else if (f === 'googlebooks') r = await buscarEnGoogleBooks(obra, consulta);
+          else if (f === 'applebooks') r = await buscarEnAppleBooks(obra, consulta);
+          else if (f === 'crossref') r = await buscarEnCrossref(obra, consulta);
+          else if (f === 'bne') r = await buscarIsbnEnBne(obra, consulta);
+          else if (f === 'dnb') r = await buscarIsbnEnDnb(obra, consulta);
+          else if (f === 'opac') r = await buscarIsbnEnOpac(obra);
+
+          if (r && r.best) return r.best;
+          if (r && r.isbns && r.isbns.length) {
+            isbnsAcumulados.push(...r.isbns);
+            // En cuanto una fuente devuelve ISBNs validados (ej. BNE/DNB/Crossref), intentamos portada por ISBN inmediatamente
+            const porIsbn = await buscarCaratulaPorIsbns(r.isbns);
+            if (porIsbn) {
+              return { url: porIsbn.url, isbn: porIsbn.isbn, fuente: `${f}+${porIsbn.via}`, conf: 0.98 };
+            }
+          }
+        }
+
+        if (isbnsAcumulados.length && !state.stopRequested) {
+          const porIsbn = await buscarCaratulaPorIsbns(isbnsAcumulados);
+          if (porIsbn) {
+            return { url: porIsbn.url, isbn: porIsbn.isbn, fuente: porIsbn.via, conf: 0.96 };
+          }
+        }
+        return null;
+      }
+
+      // =========================================================================
+      // DETECCIÓN DE PROXY LOCAL Y FILE SYSTEM ACCESS API
+      // =========================================================================
+      async function detectEnvironment() {
+        if ('showDirectoryPicker' in window) {
+          $('btnDirectFolder').style.display = 'inline-flex';
+          $('fsPill').className = 'status-pill ok';
+          $('fsPillText').textContent = 'Escritura directa disponible';
+        } else {
+          $('fsPill').className = 'status-pill';
+          $('fsPillText').textContent = 'Modo descarga de ficheros';
+        }
+
+        const bases = [];
+        if (location.protocol === 'http:' || location.protocol === 'https:') bases.push('');
+        bases.push('http://127.0.0.1:8010', 'http://localhost:8010');
+
+        let ok = false, foundBase = '';
+        for (const base of bases) {
+          try {
+            const resp = await fetch(`${base}/health`, { cache: 'no-store' });
+            if (resp.ok) {
+              const j = await resp.json();
+              if (j && j.proxy) { ok = true; foundBase = base; break; }
+            }
+          } catch (_) {}
+        }
+
+        state.proxyAvailable = ok;
+        state.proxyBase = foundBase;
+        const n = $('proxyNotice');
+        if (ok) {
+          $('proxyPill').className = 'status-pill ok';
+          $('proxyPillText').textContent = 'Proxy local activo (todas las fuentes)';
+          n.className = 'notice-box ok visible';
+          n.innerHTML = '<strong>Proxy local conectado:</strong> puedes consultar <strong>Open Library, Google Books, Apple Books, Crossref, BNE, DNB</strong> (y opcionalmente OPAC UniOvi) sin bloqueos CORS.';
+        } else {
+          $('proxyPill').className = 'status-pill warn';
+          $('proxyPillText').textContent = 'Sin proxy local (solo fuentes directas)';
+          n.className = 'notice-box visible';
+          n.innerHTML = '<strong>Modo sin proxy:</strong> funcionan <strong>Open Library, Google Books y Crossref</strong> directamente. Para activar también <strong>BNE, DNB, Apple Books y OPAC</strong>, abre con doble clic en <span class="mono">6_abrir_caratulas.bat</span> y pulsa <button id="btnRetryProxy" class="btn btn-outline btn-sm" type="button" style="margin-left:6px;">Reintentar</button>';
+          const rb = $('btnRetryProxy');
+          if (rb) rb.addEventListener('click', detectEnvironment);
+        }
+      }
+
+      // =========================================================================
+      // CARGA DE ARCHIVOS Y CARPETA
+      // =========================================================================
+      function updateFilesUI() {
+        if (state.librosFiles.length > 0) {
+          $('librosPills').innerHTML = state.librosFiles
+            .map((f) => `<span class="pill ok">${esc(f.name)} (${fmtBytes(f.file.size)})</span>`)
+            .join(' ');
+        } else {
+          $('librosPills').innerHTML = '<span class="pill muted">Ninguno cargado</span>';
+        }
+        if (state.prevCaratulasFile) {
+          $('prevCaratulasRow').style.display = 'flex';
+          $('prevCaratulasPill').innerHTML = `<span class="pill">${esc(state.prevCaratulasFile.name)} (${fmtBytes(state.prevCaratulasFile.size)})</span>`;
+        } else {
+          $('prevCaratulasRow').style.display = 'none';
+        }
+        if (state.prevNotFoundFile) {
+          $('prevNotFoundRow').style.display = 'flex';
+          $('prevNotFoundPill').innerHTML = `<span class="pill">${esc(state.prevNotFoundFile.name)} (${fmtBytes(state.prevNotFoundFile.size)})</span>`;
+        } else {
+          $('prevNotFoundRow').style.display = 'none';
+        }
+        $('btnStart').disabled = state.librosFiles.length === 0 || state.running;
+        $('btnEmbedLibros').disabled = state.librosFiles.length === 0 || state.porObra.size === 0 || state.running;
+      }
+
+      function registerFiles(entries, replace = false) {
+        if (replace) {
+          state.librosFiles = [];
+          state.prevCaratulasFile = null;
+          state.prevNotFoundFile = null;
+        }
+        const byName = new Map(state.librosFiles.map((f) => [f.name.toLowerCase(), f]));
+        for (const item of entries) {
+          const file = item.file || item;
+          const handle = item.handle || null;
+          const name = file.name || '';
+          const low = name.toLowerCase();
+          const m = low.match(/^libros(\d+)\.json$/);
+          if (m) {
+            byName.set(low, { num: parseInt(m[1], 10), name, file, handle });
+          } else if (low === 'caratulas.json') {
+            state.prevCaratulasFile = file;
+          } else if (low === 'caratulas_no_encontradas.json') {
+            state.prevNotFoundFile = file;
+          }
+        }
+        state.librosFiles = Array.from(byName.values()).sort((a, b) => a.num - b.num);
+        updateFilesUI();
+      }
+
+      $('btnDirectFolder').addEventListener('click', async () => {
+        showError('');
+        try {
+          const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+          state.dirHandle = dir;
+          const found = [];
+          for await (const [name, handle] of dir.entries()) {
+            if (handle.kind !== 'file') continue;
+            const low = name.toLowerCase();
+            if (/^libros\d+\.json$/.test(low) || low === 'caratulas.json' || low === 'caratulas_no_encontradas.json') {
+              found.push({ file: await handle.getFile(), handle });
+            }
+          }
+          if (!found.some((x) => /^libros\d+\.json$/i.test(x.file.name))) {
+            showError('No se encontraron ficheros libros1..N.json en la carpeta seleccionada.');
+            return;
+          }
+          registerFiles(found, true);
+        } catch (e) {
+          if (e.name !== 'AbortError') showError(`No se pudo abrir la carpeta: ${e.message}`);
+        }
+      });
+
+      $('btnFallbackFolder').addEventListener('click', () => $('inputFolder').click());
+      $('inputFolder').addEventListener('change', (e) => {
+        state.dirHandle = null;
+        registerFiles(Array.from(e.target.files || []), true);
+        e.target.value = '';
+      });
+      $('btnPickLibros').addEventListener('click', () => $('inputLibros').click());
+      $('inputLibros').addEventListener('change', (e) => {
+        registerFiles(Array.from(e.target.files || []), false);
+        e.target.value = '';
+      });
+      $('btnPickPrevCaratulas').addEventListener('click', () => $('inputPrevCaratulas').click());
+      $('inputPrevCaratulas').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) { state.prevCaratulasFile = f; updateFilesUI(); }
+        e.target.value = '';
+      });
+      $('btnPickPrevNotFound').addEventListener('click', () => $('inputPrevNotFound').click());
+      $('inputPrevNotFound').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) { state.prevNotFoundFile = f; updateFilesUI(); }
+        e.target.value = '';
+      });
+
+      for (const zone of [$('folderZone'), $('manualZone')]) {
+        zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zone.classList.remove('dragover');
+          registerFiles(Array.from(e.dataTransfer.files || []), false);
+        });
+      }
+
+      // =========================================================================
+      // EXPORTACIÓN Y AUTOGUARDADO
+      // =========================================================================
+      function construirObjetoCaratulasJson() {
+        const porObraObj = {};
+        for (const [k, v] of state.porObra.entries()) {
+          porObraObj[k] = v;
+        }
+        return {
+          version: 1,
+          actualizado: new Date().toISOString(),
+          total: state.porObra.size,
+          porObra: porObraObj
+        };
+      }
+
+      async function writeToDir(filename, blob, existingHandle = null) {
+        if (!state.dirHandle) return;
+        const fh = existingHandle || await state.dirHandle.getFileHandle(filename, { create: true });
+        const w = await fh.createWritable();
+        await w.write(blob);
+        await w.close();
+      }
+
+      function downloadBlob(filename, blob) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      }
+
+      function extraerCamposLibro(item) {
+        if (Array.isArray(item)) {
+          return {
+            autor: String(item[0] || '').trim(),
+            titulo: String(item[1] || '').trim(),
+            fecha: String(item[2] || '').trim(),
+            signatura: String(item[3] || '').trim(),
+            ejemplares: Math.max(1, parseInt(item[4], 10) || 1)
+          };
+        }
+        return {
+          autor: String(item.Autor || item.autor || item.AUTOR || '').trim(),
+          titulo: String(item.titulo || item.Titulo || item.TITULO || '').trim(),
+          fecha: String(item.fecha || item.Fecha || item.FECHA || '').trim(),
+          signatura: String(item.signatura || item.Signatura || item.SIGNATURA || '').trim(),
+          ejemplares: Math.max(1, parseInt(item.ejemplares || item.Ejemplares, 10) || 1)
+        };
+      }
+
+      // =========================================================================
+      // PROCESO PRINCIPAL DE BÚSQUEDA DE CARÁTULAS
+      // =========================================================================
+      async function runSearch() {
+        showError('');
+        if (state.librosFiles.length === 0) {
+          showError('Carga primero al menos un fichero libros1..N.json.');
+          return;
+        }
+        if (!state.proxyAvailable) await detectEnvironment();
+
+        const fuentesActivas = [];
+        if ($('srcOl').checked) fuentesActivas.push('openlibrary');
+        if ($('srcGbooks').checked) fuentesActivas.push('googlebooks');
+        if ($('srcApple').checked) fuentesActivas.push('applebooks');
+        if ($('srcCrossref').checked) fuentesActivas.push('crossref');
+        if ($('srcBne').checked) fuentesActivas.push('bne');
+        if ($('srcDnb').checked) fuentesActivas.push('dnb');
+        if ($('srcOpac').checked) fuentesActivas.push('opac');
+
+        if (!fuentesActivas.length) {
+          showError('Activa al menos una fuente de búsqueda.');
+          return;
+        }
+
+        state.minConfianza = Math.max(0.70, Math.min(1.0, (parseFloat($('optMinConf').value) || 90) / 100));
+        state.verifyImg = $('optVerifyImg').checked;
+        const scope = $('optScope').value;
+        const minYear = parseInt($('optMinYear').value, 10) || 0;
+        const autosaveEvery = Math.max(1, parseInt($('optAutosaveEvery').value, 10) || 25);
+        const limite = parseInt($('optLimit').value, 10) || 0;
+        const concurrencia = Math.max(1, Math.min(8, parseInt($('optConcurrency').value, 10) || 3));
+        const skipNotFound = $('optSkipNotFound').checked;
+
+        // 1. Cargar caratulas.json previo (si existe) para no repetir obras ya encontradas
+        state.porObra.clear();
+        state.foundList = [];
+        state.foundByKey.clear();
+        state.notFoundMap.clear();
+        state.notFoundList = [];
+
+        if (state.prevCaratulasFile) {
+          try {
+            const prev = JSON.parse(await state.prevCaratulasFile.text());
+            const mapa = (prev && prev.porObra && typeof prev.porObra === 'object') ? prev.porObra : prev;
+            if (mapa && typeof mapa === 'object' && !Array.isArray(mapa)) {
+              for (const [k, v] of Object.entries(mapa)) {
+                const u = typeof v === 'string' ? normalizarUrlImagen(v) : (v && typeof v.url === 'string' ? normalizarUrlImagen(v.url) : '');
+                if (k && u) state.porObra.set(k, u);
+              }
+            }
+          } catch (_) {}
+        }
+
+        const yaNoEncontradas = new Set();
+        if (state.prevNotFoundFile) {
+          try {
+            const prevNF = JSON.parse(await state.prevNotFoundFile.text());
+            if (Array.isArray(prevNF)) {
+              for (const item of prevNF) {
+                if (item && item.clave) {
+                  yaNoEncontradas.add(item.clave);
+                  state.notFoundMap.set(item.clave, item);
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        // 2. Leer todos los libros1..N.json y agrupar por clave de obra única
+        const obrasMap = new Map();
+        let totalEjemplaresCatalogo = 0;
+
+        for (let i = 0; i < state.librosFiles.length; i++) {
+          const lf = state.librosFiles[i];
+          setProgress((i / state.librosFiles.length) * 6, `Leyendo ${lf.name}…`);
+          await yieldToUI();
+          let arr;
+          try { arr = JSON.parse(await lf.file.text()); } catch (_) { continue; }
+          if (!Array.isArray(arr)) continue;
+
+          for (const raw of arr) {
+            if (!raw) continue;
+            const reg = extraerCamposLibro(raw);
+            if (!reg.titulo || reg.signatura.toUpperCase().startsWith('EXP')) continue;
+            totalEjemplaresCatalogo += reg.ejemplares;
+
+            const esHG = reg.signatura.toUpperCase().startsWith('HG');
+            const anioNum = parseInt(extraerAnio(reg.fecha), 10) || 0;
+            const { conAnio } = generarClavesCaratula(reg.titulo, reg.autor, reg.fecha);
+            if (!conAnio) continue;
+
+            let obra = obrasMap.get(conAnio);
+            if (!obra) {
+              obra = {
+                clave: conAnio,
+                titulo: reg.titulo,
+                autor: reg.autor,
+                fecha: reg.fecha,
+                anioNum,
+                signatura: reg.signatura,
+                esHG,
+                ejemplares: reg.ejemplares
+              };
+              obrasMap.set(conAnio, obra);
+            } else {
+              obra.ejemplares += reg.ejemplares;
+              if (esHG && !obra.esHG) {
+                obra.esHG = true;
+                obra.signatura = reg.signatura;
+              }
+              if (reg.titulo.length > obra.titulo.length) obra.titulo = reg.titulo;
+            }
+          }
+        }
+
+        // Registrar en foundList las que ya venían resueltas del caratulas.json previo
+        for (const [clave, url] of state.porObra.entries()) {
+          const ob = obrasMap.get(clave);
+          const entry = {
+            clave,
+            url,
+            isbn: '',
+            fuente: 'previo',
+            conf: 1.0,
+            titulo: ob ? ob.titulo : clave.split('|')[0],
+            autor: ob ? ob.autor : '',
+            fecha: ob ? ob.fecha : '',
+            signatura: ob ? ob.signatura : '',
+            ejemplares: ob ? ob.ejemplares : 1
+          };
+          state.foundList.push(entry);
+          state.foundByKey.set(clave, entry);
+        }
+        state.notFoundList = Array.from(state.notFoundMap.values());
+
+        // 3. Filtrar y ordenar obras pendientes
+        let pendientes = [];
+        for (const ob of obrasMap.values()) {
+          if (state.porObra.has(ob.clave)) continue;
+          if (skipNotFound && yaNoEncontradas.has(ob.clave)) continue;
+          if (scope === 'solo_hg' && !ob.esHG) continue;
+          if (scope === 'solo_deposito' && ob.esHG) continue;
+          if (minYear > 0 && ob.anioNum < minYear) continue;
+          pendientes.push(ob);
+        }
+
+        if (scope === 'hg_primero' || scope === 'solo_hg' || scope === 'solo_deposito') {
+          pendientes.sort((a, b) => {
+            if (a.esHG !== b.esHG) return a.esHG ? -1 : 1;
+            if (b.anioNum !== a.anioNum) return b.anioNum - a.anioNum;
+            return b.ejemplares - a.ejemplares;
+          });
+        }
+
+        const lote = limite > 0 ? pendientes.slice(0, limite) : pendientes;
+        if (lote.length === 0) {
+          showError('No quedan obras pendientes por buscar con los filtros seleccionados.');
+          if (state.foundList.length > 0) {
+            $('resultsSection').classList.remove('section-hidden');
+            renderTable();
+            updateFilesUI();
+          }
+          return;
+        }
+
+        state.running = true;
+        state.paused = false;
+        state.stopRequested = false;
+        limiters.clear();
+        $('btnStart').disabled = true;
+        $('btnPause').style.display = 'inline-flex';
+        $('btnPause').textContent = 'Pausar';
+        $('btnStop').style.display = 'inline-flex';
+        $('resultsSection').classList.remove('section-hidden');
+        $('embedResultsWrap').classList.add('section-hidden');
+
+        const t0 = performance.now();
+        let hechas = 0;
+        let nuevasEncontradas = 0;
+        let nuevasNoEncontradas = 0;
+        let ejemplaresCubiertosNuevos = 0;
+        let cursor = 0;
+        let lastAutosaveAt = 0;
+        let autosaveChain = Promise.resolve();
+
+        function triggerAutosave(currentCount, isFinal = false) {
+          autosaveChain = autosaveChain.then(async () => {
+            const hora = new Date().toLocaleTimeString('es-ES');
+            const carJson = JSON.stringify(construirObjetoCaratulasJson());
+            const nfJson = JSON.stringify(state.notFoundList, null, 2);
+            let destino = 'navegador';
+
+            if (state.dirHandle) {
+              try {
+                await writeToDir('caratulas.json', new Blob([carJson], { type: 'application/json;charset=utf-8' }));
+                await writeToDir('caratulas_no_encontradas.json', new Blob([nfJson], { type: 'application/json;charset=utf-8' }));
+                destino = 'disco (caratulas.json + caratulas_no_encontradas.json)';
+              } catch (_) {}
+            }
+
+            try {
+              // Guardar resumen recuperable (limitado para no saturar cuota de localStorage)
+              const compacto = {
+                savedAt: new Date().toISOString(),
+                porObra: Object.fromEntries(Array.from(state.porObra.entries()).slice(-4000))
+              };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(compacto));
+            } catch (_) {}
+
+            $('autosaveStatus').textContent = `${isFinal ? 'Guardado final' : 'Autoguardado'} (${fmtNum(currentCount)} obras · ${hora} · ${destino})`;
+          });
+          return autosaveChain;
+        }
+
+        function refreshLiveUI() {
+          const pct = 6 + (hechas / Math.max(1, lote.length)) * 94;
+          const seg = (performance.now() - t0) / 1000;
+          const vel = seg > 1 ? Math.round((hechas / seg) * 60) : 0;
+          const restMin = vel > 0 ? Math.ceil((lote.length - hechas) / vel) : 0;
+          const etaTxt = restMin > 0 ? ` · ~${restMin} min restantes` : '';
+          setProgress(pct, `Revisadas ${fmtNum(hechas)} / ${fmtNum(lote.length)} obras únicas · ${fmtNum(vel)}/min${etaTxt}`);
+
+          const tasa = hechas > 0 ? Math.round((nuevasEncontradas / hechas) * 100) : 0;
+          $('kpiGrid').innerHTML = [
+            { label: 'Obras revisadas', val: `${fmtNum(hechas)} / ${fmtNum(lote.length)}`, sub: `${fmtNum(obrasMap.size)} obras únicas (${fmtNum(totalEjemplaresCatalogo)} ejemplares)` },
+            { label: 'Con carátula (caratulas.json)', val: fmtNum(state.porObra.size), sub: `+${fmtNum(nuevasEncontradas)} nuevas · ${fmtNum(ejemplaresCubiertosNuevos)} ej. cubiertos`, cls: 'ok' },
+            { label: 'Sin carátula', val: fmtNum(state.notFoundList.length), sub: `+${fmtNum(nuevasNoEncontradas)} en esta sesión`, cls: nuevasNoEncontradas ? 'danger' : '' },
+            { label: 'Tasa de acierto (sesión)', val: hechas ? `${tasa} %` : '—', sub: `${seg.toFixed(1)} s transcurridos` }
+          ].map((k) => `<div class="kpi-card ${k.cls || ''}"><div class="kpi-label">${k.label}</div><div class="kpi-value">${k.val}</div><div class="kpi-sub">${k.sub}</div></div>`).join('');
+
+          $('badgeFound').textContent = fmtNum(state.foundList.length);
+          $('badgeNotFound').textContent = fmtNum(state.notFoundList.length);
+          $('btnSaveDisk').style.display = state.dirHandle ? 'inline-flex' : 'none';
+          $('btnEmbedLibros').disabled = state.librosFiles.length === 0 || state.porObra.size === 0 || state.running;
+        }
+
+        async function worker() {
+          while (!state.stopRequested) {
+            while (state.paused && !state.stopRequested) await sleep(200);
+            if (state.stopRequested) break;
+            const idx = cursor++;
+            if (idx >= lote.length) break;
+            const obra = lote[idx];
+
+            const res = await resolverCaratulaObra(obra, fuentesActivas);
+            if (res && res.url) {
+              state.porObra.set(obra.clave, res.url);
+              const entry = {
+                clave: obra.clave,
+                url: res.url,
+                isbn: res.isbn || '',
+                fuente: res.fuente,
+                conf: res.conf,
+                titulo: obra.titulo,
+                autor: obra.autor,
+                fecha: obra.fecha,
+                signatura: obra.signatura,
+                ejemplares: obra.ejemplares
+              };
+              state.foundList.push(entry);
+              state.foundByKey.set(obra.clave, entry);
+              nuevasEncontradas++;
+              ejemplaresCubiertosNuevos += obra.ejemplares;
+            } else if (!state.stopRequested) {
+              const nf = {
+                clave: obra.clave,
+                titulo: obra.titulo,
+                autor: obra.autor,
+                fecha: obra.fecha,
+                signatura: obra.signatura,
+                ejemplares: obra.ejemplares
+              };
+              if (!state.notFoundMap.has(obra.clave)) {
+                state.notFoundMap.set(obra.clave, nf);
+                state.notFoundList.push(nf);
+              }
+              nuevasNoEncontradas++;
+            }
+
+            hechas++;
+            refreshLiveUI();
+            if (hechas % 4 === 0 || hechas === lote.length) renderTable();
+            if (hechas - lastAutosaveAt >= autosaveEvery) {
+              lastAutosaveAt = hechas;
+              await triggerAutosave(hechas, false);
+            }
+          }
+        }
+
+        refreshLiveUI();
+        await Promise.all(Array.from({ length: concurrencia }, () => worker()));
+        await triggerAutosave(hechas, true);
+
+        state.running = false;
+        $('btnStart').disabled = false;
+        $('btnPause').style.display = 'none';
+        $('btnStop').style.display = 'none';
+        refreshLiveUI();
+        renderTable();
+        setProgress(100, state.stopRequested
+          ? `Detenido y guardado: ${fmtNum(hechas)} obras revisadas · ${fmtNum(state.porObra.size)} carátulas totales.`
+          : `Completado: ${fmtNum(hechas)} obras revisadas · ${fmtNum(state.porObra.size)} carátulas totales.`);
+      }
+
+      // =========================================================================
+      // TABLA VISUAL CON MINIATURAS Y BOTÓN QUITAR
+      // =========================================================================
+      function getFilteredRows() {
+        const q = normalizarTexto($('searchTableInput').value);
+        const list = state.activeTab === 'found' ? state.foundList : state.notFoundList;
+        // Mostrar las más recientes primero en vista de resultados
+        const ordered = list.slice().reverse();
+        if (!q) return ordered;
+        return ordered.filter((r) =>
+          normalizarTexto(`${r.signatura} ${r.autor} ${r.titulo} ${r.isbn || ''} ${r.fuente || ''}`).includes(q)
+        );
+      }
+
+      function renderTable() {
+        const rows = getFilteredRows();
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const start = (state.page - 1) * state.pageSize;
+        const slice = rows.slice(start, start + state.pageSize);
+
+        $('tableInfo').textContent = `${fmtNum(rows.length)} obra(s)`;
+        $('pageInfo').textContent = `Página ${state.page} de ${totalPages}`;
+        $('btnPrevPage').disabled = state.page <= 1;
+        $('btnNextPage').disabled = state.page >= totalPages;
+
+        if (!slice.length) {
+          $('resultsTbody').innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-subtle);">Sin registros en esta vista.</td></tr>';
+          return;
+        }
+
+        const isFound = state.activeTab === 'found';
+        $('resultsTbody').innerHTML = slice.map((r, i) => {
+          const coverCell = isFound
+            ? `<a class="cover-link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Abrir imagen original">
+                 <img class="cover-thumb" src="${esc(r.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+               </a>`
+            : '<span style="color:var(--text-subtle); font-size:0.78rem;">—</span>';
+          const srcCell = isFound
+            ? `<span class="src-badge">${esc(r.fuente)}</span><br /><small class="mono" style="color:var(--text-subtle);">${r.isbn ? esc(r.isbn) + ' · ' : ''}${Math.round((r.conf || 1) * 100)}%</small>`
+            : '<span style="color:var(--text-subtle);">Sin portada</span>';
+          const actionCell = isFound
+            ? `<button type="button" class="btn btn-outline btn-sm btn-remove-cover" data-key="${esc(r.clave)}" title="Descartar esta carátula">Quitar</button>`
+            : '';
+          return `<tr>
+            <td>${start + i + 1}</td>
+            <td>${coverCell}</td>
+            <td class="mono">${esc(r.signatura || '—')}</td>
+            <td>${esc(r.autor || '—')}</td>
+            <td>${esc(r.titulo || '')}</td>
+            <td class="mono">${esc(r.fecha || '—')}</td>
+            <td>${srcCell}</td>
+            <td>${actionCell}</td>
+          </tr>`;
+        }).join('');
+
+        $('resultsTbody').querySelectorAll('.btn-remove-cover').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-key');
+            if (!key) return;
+            const removed = state.foundByKey.get(key);
+            state.porObra.delete(key);
+            state.foundByKey.delete(key);
+            state.foundList = state.foundList.filter((x) => x.clave !== key);
+            if (removed && !state.notFoundMap.has(key)) {
+              const nf = {
+                clave: key,
+                titulo: removed.titulo,
+                autor: removed.autor,
+                fecha: removed.fecha,
+                signatura: removed.signatura,
+                ejemplares: removed.ejemplares
+              };
+              state.notFoundMap.set(key, nf);
+              state.notFoundList.push(nf);
+            }
+            $('badgeFound').textContent = fmtNum(state.foundList.length);
+            $('badgeNotFound').textContent = fmtNum(state.notFoundList.length);
+            renderTable();
+          });
+        });
+      }
+
+      // =========================================================================
+      // PASO 4 OPCIONAL: INCRUSTAR CAMPO caratula EN libros1..N.json
+      // =========================================================================
+      async function incrustarEnLibros() {
+        showError('');
+        if (!state.librosFiles.length || !state.porObra.size) return;
+
+        // Mapa secundario sin año para cubrir otras ediciones del mismo título+autor
+        const porSinAnio = new Map();
+        for (const [k, u] of state.porObra.entries()) {
+          const p = k.split('|');
+          if (p.length >= 2) {
+            const ksa = `${p[0]}|${p[1]}`;
+            if (!porSinAnio.has(ksa)) porSinAnio.set(ksa, u);
+          }
+        }
+
+        state.embedEntries = [];
+        let totalAnadidas = 0;
+
+        for (let i = 0; i < state.librosFiles.length; i++) {
+          const lf = state.librosFiles[i];
+          setProgress(((i + 1) / state.librosFiles.length) * 100, `Incrustando carátulas en ${lf.name}…`);
+          await yieldToUI();
+          let arr;
+          try { arr = JSON.parse(await lf.file.text()); } catch (_) { continue; }
+          if (!Array.isArray(arr)) continue;
+
+          let count = 0;
+          const out = arr.map((item) => {
+            if (!item || typeof item !== 'object') return item;
+            const reg = extraerCamposLibro(item);
+            const { conAnio, sinAnio } = generarClavesCaratula(reg.titulo, reg.autor, reg.fecha);
+            const url = state.porObra.get(conAnio) || porSinAnio.get(sinAnio) || '';
+            if (!url) return item;
+            count++;
+            if (Array.isArray(item)) {
+              const copia = item.slice();
+              while (copia.length < 5) copia.push(1);
+              copia[5] = url;
+              return copia;
+            }
+            return { ...item, caratula: url };
+          });
+
+          totalAnadidas += count;
+          const jsonStr = JSON.stringify(out);
+          const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+          state.embedEntries.push({
+            name: lf.name,
+            handle: lf.handle,
+            total: arr.length,
+            added: count,
+            blob,
+            bytes: blob.size
+          });
+        }
+
+        $('embedResultsWrap').classList.remove('section-hidden');
+        $('btnSaveEmbedDisk').style.display = state.dirHandle ? 'inline-flex' : 'none';
+        $('embedSummaryText').textContent = `${fmtNum(totalAnadidas)} registros con carátula en ${state.embedEntries.length} ficheros`;
+        $('embedFilesTbody').innerHTML = state.embedEntries.map((e, idx) => `<tr>
+          <td class="mono">${esc(e.name)}</td>
+          <td>${e.added > 0 ? '<span class="pill ok">Modificado</span>' : '<span class="pill muted">Sin cambios</span>'}</td>
+          <td>${fmtNum(e.total)}</td>
+          <td><strong>${fmtNum(e.added)}</strong></td>
+          <td class="mono">${fmtBytes(e.bytes)}</td>
+          <td><button type="button" class="btn btn-outline btn-sm btn-dl-embed" data-idx="${idx}">Descargar</button></td>
+        </tr>`).join('');
+
+        $('embedFilesTbody').querySelectorAll('.btn-dl-embed').forEach((b) => {
+          b.addEventListener('click', () => {
+            const e = state.embedEntries[parseInt(b.getAttribute('data-idx'), 10)];
+            if (e) downloadBlob(e.name, e.blob);
+          });
+        });
+      }
+
+      // =========================================================================
+      // EVENTOS DE INTERFAZ
+      // =========================================================================
+      $('btnStart').addEventListener('click', runSearch);
+      $('btnPause').addEventListener('click', () => {
+        state.paused = !state.paused;
+        $('btnPause').textContent = state.paused ? 'Reanudar' : 'Pausar';
+      });
+      $('btnStop').addEventListener('click', () => {
+        state.stopRequested = true;
+        state.paused = false;
+      });
+
+      $('tabFound').addEventListener('click', () => {
+        state.activeTab = 'found';
+        state.page = 1;
+        $('tabFound').classList.add('active');
+        $('tabNotFound').classList.remove('active');
+        renderTable();
+      });
+      $('tabNotFound').addEventListener('click', () => {
+        state.activeTab = 'notfound';
+        state.page = 1;
+        $('tabNotFound').classList.add('active');
+        $('tabFound').classList.remove('active');
+        renderTable();
+      });
+      $('searchTableInput').addEventListener('input', () => { state.page = 1; renderTable(); });
+      $('btnPrevPage').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(); } });
+      $('btnNextPage').addEventListener('click', () => { state.page++; renderTable(); });
+
+      $('btnDlCaratulas').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(construirObjetoCaratulasJson())], { type: 'application/json;charset=utf-8' });
+        downloadBlob('caratulas.json', blob);
+      });
+      $('btnDlNotFound').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.notFoundList, null, 2)], { type: 'application/json;charset=utf-8' });
+        downloadBlob('caratulas_no_encontradas.json', blob);
+      });
+      $('btnDlCsv').addEventListener('click', () => {
+        const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = [['clave', 'signatura', 'autor', 'titulo', 'fecha', 'isbn', 'fuente', 'confianza', 'url'].join(';')];
+        for (const r of state.foundList) {
+          rows.push([q(r.clave), q(r.signatura), q(r.autor), q(r.titulo), q(r.fecha), q(r.isbn), q(r.fuente), r.conf, q(r.url)].join(';'));
+        }
+        downloadBlob('informe_caratulas.csv', new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
+      });
+      $('btnSaveDisk').addEventListener('click', async () => {
+        if (!state.dirHandle) return;
+        await writeToDir('caratulas.json', new Blob([JSON.stringify(construirObjetoCaratulasJson())], { type: 'application/json;charset=utf-8' }));
+        await writeToDir('caratulas_no_encontradas.json', new Blob([JSON.stringify(state.notFoundList, null, 2)], { type: 'application/json;charset=utf-8' }));
+        alert('Guardados caratulas.json y caratulas_no_encontradas.json en la carpeta.');
+      });
+
+      $('btnEmbedLibros').addEventListener('click', incrustarEnLibros);
+      $('btnDlEmbedAll').addEventListener('click', async () => {
+        for (const e of state.embedEntries) {
+          if (e.added > 0) { downloadBlob(e.name, e.blob); await sleep(250); }
+        }
+      });
+      $('btnSaveEmbedDisk').addEventListener('click', async () => {
+        if (!state.dirHandle) return;
+        let saved = 0;
+        for (const e of state.embedEntries) {
+          if (e.added > 0) { await writeToDir(e.name, e.blob, e.handle); saved++; }
+        }
+        alert(`Guardados ${saved} ficheros libros*.json actualizados en la carpeta.`);
+      });
+
+      // Recuperación de autoguardado previo en navegador
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const s = JSON.parse(raw);
+          const entries = s && s.porObra ? Object.entries(s.porObra) : [];
+          if (entries.length) {
+            const b = $('recoveryBanner');
+            b.className = 'notice-box ok visible';
+            b.innerHTML = `<strong>Respaldo local detectado</strong> (${esc(new Date(s.savedAt).toLocaleString('es-ES'))}): <strong>${fmtNum(entries.length)}</strong> carátulas guardadas.
+              <button id="btnRecCar" class="btn btn-success btn-sm" type="button" style="margin-left:8px;">Descargar respaldo</button>
+              <button id="btnRecClr" class="btn btn-outline btn-sm" type="button" style="margin-left:4px;">Descartar</button>`;
+            $('btnRecCar').addEventListener('click', () => {
+              const obj = { version: 1, actualizado: s.savedAt, total: entries.length, porObra: s.porObra };
+              downloadBlob('caratulas.json', new Blob([JSON.stringify(obj)], { type: 'application/json;charset=utf-8' }));
+            });
+            $('btnRecClr').addEventListener('click', () => {
+              localStorage.removeItem(STORAGE_KEY);
+              b.classList.remove('visible');
+            });
+          }
+        }
+      } catch (_) {}
+
+      detectEnvironment();
+    })();
+  </script>
+</body>
+</html>
