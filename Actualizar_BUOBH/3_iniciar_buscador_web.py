@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Servidor local + proxy CORS ligero para 3_buscarenopac.html.
+Servidor local + proxy CORS ligero para 3_buscarenWEB.html.
 
-Sirve la carpeta Actualizar_BUOBH en http://localhost:8010/3_buscarenopac.html
+Sirve la carpeta Actualizar_BUOBH en http://localhost:8010/3_buscarenWEB.html
 y expone /proxy?url=... limitado únicamente a los catálogos bibliográficos
 oficiales (OPAC UniOvi, BNE, BnF, DNB, LoC, OpenLibrary y Google Books),
 para que el navegador pueda consultarlos sin bloqueos CORS.
@@ -22,6 +22,7 @@ import webbrowser
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8010
 BASE_DIR = Path(__file__).resolve().parent
+ENTRY_PAGE = "/3_buscarenWEB.html"
 
 ALLOWED_HOSTS = {
     "absysweb.cpd.uniovi.es",
@@ -63,7 +64,7 @@ class BuscadorHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path == "/health":
-            body = b'{"ok":true,"proxy":true}'
+            body = b'{"ok":true,"proxy":true,"entry":"3_buscarenWEB.html"}'
             self.send_response(200)
             self._send_cors()
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -130,15 +131,28 @@ class BuscadorHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(body)
             return
 
+        if parsed.path.lower() == "/3_buscarenopac.html":
+            self.send_response(302)
+            self.send_header("Location", ENTRY_PAGE)
+            self.end_headers()
+            return
+
         if parsed.path in ("/", ""):
-            self.path = "/3_buscarenopac.html"
+            self.path = ENTRY_PAGE
         super().do_GET()
 
 
 def main():
-    url = f"http://localhost:{PORT}/3_buscarenopac.html"
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), BuscadorHandler)
-    print(f"\n  Buscador OPAC / BNE (interfaz web) activo en:\n  {url}\n")
+    url = f"http://localhost:{PORT}{ENTRY_PAGE}"
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), BuscadorHandler)
+    except OSError:
+        print(f"\n  El proxy ya estaba activo en el puerto {PORT}. Abriendo:\n  {url}\n")
+        if "--no-browser" not in sys.argv:
+            webbrowser.open(url)
+        return
+
+    print(f"\n  Buscador Web de Títulos (OPAC + BNE + catálogos) activo en:\n  {url}\n")
     print("  Mantén esta ventana abierta mientras buscas títulos. Pulsa Ctrl+C para cerrar.\n")
     if "--no-browser" not in sys.argv:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
