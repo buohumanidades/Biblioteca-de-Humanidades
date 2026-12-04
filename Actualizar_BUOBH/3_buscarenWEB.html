@@ -301,7 +301,7 @@
       <div class="sources-grid" id="sourcesGrid">
         <label class="source-check" data-needs-proxy="1">
           <input type="checkbox" id="srcOpac" checked />
-          <span><strong>OPAC UniOvi</strong> <span class="source-tag tag-proxy">Proxy</span><br /><small style="color:var(--text-subtle);">Signatura t852 + título/autor + 2.º intento ≥4 palabras clave</small></span>
+          <span><strong>OPAC UniOvi</strong> <span class="source-tag tag-proxy">Proxy</span><br /><small style="color:var(--text-subtle);">Signatura t852 (incl. HG; libro único directo) + título/autor + 2.º intento ≥4 palabras clave</small></span>
         </label>
         <label class="source-check" data-needs-proxy="1">
           <input type="checkbox" id="srcBne" checked />
@@ -348,11 +348,11 @@
         </div>
         <div class="field-group">
           <label for="optConcurrency">Concurrencia (consultas simultáneas)</label>
-          <input id="optConcurrency" type="number" min="1" max="12" step="1" value="4" />
+          <input id="optConcurrency" type="number" min="1" max="12" step="1" value="2" />
         </div>
         <div class="field-group">
           <label for="optPausaOpac">Pausa entre peticiones al OPAC (ms)</label>
-          <input id="optPausaOpac" type="number" min="50" max="3000" step="50" value="250" />
+          <input id="optPausaOpac" type="number" min="100" max="10000" step="100" value="1500" />
         </div>
         <div class="field-group">
           <label for="optStripSlash">Limpieza tras barra «/»</label>
@@ -929,22 +929,27 @@
         const doc = domParser.parseFromString(html, 'text/html');
         const cands = [];
         const vistos = new Set();
-        const add = (titulo, autor = '', anio = '') => {
+        const add = (titulo, autor = '', anio = '', via = 'generico') => {
           const t = String(titulo || '').replace(/\s+/g, ' ').trim();
-          if (!t || t.length < 8) return;
+          if (!t || t.length < 3) return;
           const k = normalizarCompacto(t);
-          if (vistas.has(k)) return;
+          if (!k || vistos.has(k)) return;
           vistas.add(k);
-          cands.push({ titulo: t, autor: String(autor || '').trim(), anio: extraerAnio(anio), fuente: 'opac' });
+          cands.push({ titulo: t, autor: String(autor || '').trim(), anio: extraerAnio(anio), fuente: 'opac', via });
         };
 
         // 0. Selectores nativos del OPAC UniOvi AbsysNet (.js-T245 título + .js-T1XX autor)
-        doc.querySelectorAll('.js-T245').forEach((tEl) => {
-          const parent = tEl.parentElement || doc;
-          const aEl = parent.querySelector('.js-T1XX');
-          const fEl = parent.querySelector('.js-T260, .js-T264, .c_docs_f');
-          add(tEl.textContent, aEl ? aEl.textContent : '', fEl ? fEl.textContent : parent.textContent);
-        });
+        // Si existen nodos .js-T245, devolvemos exactamente esos registros para conocer el nº real de libros.
+        const elsT245 = doc.querySelectorAll('.js-T245');
+        if (elsT245.length > 0) {
+          elsT245.forEach((tEl) => {
+            const parent = tEl.parentElement || doc;
+            const aEl = parent.querySelector('.js-T1XX');
+            const fEl = parent.querySelector('.js-T260, .js-T264, .c_docs_f');
+            add(tEl.textContent, aEl ? aEl.textContent : '', fEl ? fEl.textContent : parent.textContent, 't245');
+          });
+          return cands;
+        }
 
         // 1. Lista de resultados AbsysNet (c_docs_t / c_docs_a / c_docs_f)
         const docBlocks = doc.querySelectorAll('.c_docs, .c-docs, li[class*="doc"], tr');
@@ -953,19 +958,22 @@
           if (tEl) {
             const aEl = blk.querySelector('.c_docs_a, .c-docs-a, .autor');
             const fEl = blk.querySelector('.c_docs_f, .c-docs-f, .fecha, .pie');
-            add(tEl.textContent, aEl ? aEl.textContent : '', fEl ? fEl.textContent : blk.textContent);
+            add(tEl.textContent, aEl ? aEl.textContent : '', fEl ? fEl.textContent : blk.textContent, 'c_docs');
           }
         });
-        // 2. Vista de detalle AbsysNet (dt/dd o etiquetas "Título")
+        // 2. Vista de detalle AbsysNet (dt/dd o etiquetas "Título", excluyendo formularios)
         doc.querySelectorAll('dt, th, .etiqueta, .label').forEach((el) => {
           const txt = (el.textContent || '').trim().toLowerCase();
           if (txt.startsWith('título') || txt.startsWith('titulo')) {
             const sib = el.nextElementSibling;
-            if (sib) add(sib.textContent);
+            if (sib && !sib.querySelector('input, select, textarea, button')) {
+              add(sib.textContent, '', '', 'detalle');
+            }
           }
         });
-        // 3. Enlaces directos con clase c_docs_t
-        doc.querySelectorAll('.c_docs_t, .c-docs-t, .tit').forEach((el) => add(el.textContent));
+        // 3. Enlaces directos con clase c_docs_t / .tit
+        doc.querySelectorAll('.c_docs_t, .c-docs-t').forEach((el) => add(el.textContent, '', '', 'c_docs'));
+        doc.querySelectorAll('.tit').forEach((el) => add(el.textContent, '', '', 'generico'));
         return cands;
       }
 
@@ -1077,43 +1085,65 @@
       // CLIENTE HTTP CON LIMITADOR POR DOMINIO Y SOPORTE PROXY / DIRECTO
       // =========================================================================
       class RateLimiter {
-        constructor(minMs) { this.minMs = minMs; this.nextAt = 0; }
-        async wait() {
-          const now = Date.now();
-          const target = Math.max(now, this.nextAt);
-          this.nextAt = target + this.minMs;
-          const delta = target - now;
-          if (delta > 0) await sleep(delta);
+        constructor(minMs, serial = false) {
+          this.minMs = minMs;
+          this.serial = serial;
+          this.nextAt = 0;
+          this.chain = Promise.resolve();
+        }
+        async schedule(task) {
+          if (!this.serial) {
+            const now = Date.now();
+            const target = Math.max(now, this.nextAt);
+            this.nextAt = target + this.minMs;
+            const delta = target - now;
+            if (delta > 0) await sleep(delta);
+            return await task();
+          }
+          const run = this.chain.then(async () => {
+            const delta = this.nextAt - Date.now();
+            if (delta > 0) await sleep(delta);
+            try {
+              return await task();
+            } finally {
+              this.nextAt = Date.now() + this.minMs;
+            }
+          });
+          this.chain = run.catch(() => {});
+          return run;
         }
       }
 
       const limiters = new Map();
       function getLimiter(host, pausaOpacMs) {
         if (!limiters.has(host)) {
-          const ms = host.includes('uniovi') ? pausaOpacMs : (host.includes('googleapis') ? 450 : 250);
-          limiters.set(host, new RateLimiter(ms));
+          const esUniovi = host.includes('uniovi');
+          const ms = esUniovi ? pausaOpacMs : (host.includes('googleapis') ? 450 : 250);
+          limiters.set(host, new RateLimiter(ms, esUniovi));
         }
         return limiters.get(host);
       }
 
       async function fetchUrl(url, pausaOpacMs) {
         const host = new URL(url).hostname;
-        await getLimiter(host, pausaOpacMs).wait();
         const directCors = host === 'openlibrary.org' || host === 'www.googleapis.com';
         const target = (state.proxyAvailable && !directCors)
           ? `${state.proxyBase || ''}/proxy?url=${encodeURIComponent(url)}`
           : url;
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 18000);
-        try {
-          const resp = await fetch(target, { signal: ctrl.signal });
-          if (!resp.ok) return '';
-          return await resp.text();
-        } catch (_) {
-          return '';
-        } finally {
-          clearTimeout(timer);
-        }
+        return getLimiter(host, pausaOpacMs).schedule(async () => {
+          if (state.stopRequested) return '';
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 18000);
+          try {
+            const resp = await fetch(target, { signal: ctrl.signal });
+            if (!resp.ok) return '';
+            return await resp.text();
+          } catch (_) {
+            return '';
+          } finally {
+            clearTimeout(timer);
+          }
+        });
       }
 
       // =========================================================================
@@ -1131,27 +1161,46 @@
         return out;
       }
 
-      async function buscarEnOpac(sig, tituloOrig, autor, fecha, quitarBarra, pausaMs) {
-        const esHg = sig.toLowerCase().startsWith('hg');
-        const esExp = sig.toUpperCase().startsWith('EXP');
-        if (sig && !esHg && !esExp && !sig.trim().includes(' ')) {
-          const sigFmt = `(${sig.trim().replace(/\//g, '!')}.t852.)`;
-          const html = await fetchUrl(`${OPAC_BASE_URL}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(sigFmt)}${FILTRO_BIBLIOTECA}`, pausaMs);
-          const m = elegirMejorCandidato(extraerCandidatosOpac(html), tituloOrig, autor, fecha, 'opac_signatura', quitarBarra);
-          if (m) return { titulo: m[0], fuente: 'opac:t852', conf: m[1] };
+      function resolverPorSignaturaOpac(html, tituloOrig, autor, fecha, quitarBarra, fuenteUnico, fuenteMulti) {
+        const cands = extraerCandidatosOpac(html);
+        if (!cands.length) return null;
+        // Si la búsqueda por signatura devuelve un único libro en el OPAC, no es necesario comprobar título ni autor.
+        if (cands.length === 1 && cands[0].via !== 'generico') {
+          const sinResultados = cands[0].via !== 't245' && /no se han encontrado|0 documentos/i.test(html);
+          if (!sinResultados) {
+            const limpio = limpiarTituloSalida(cands[0].titulo, quitarBarra);
+            if (limpio && limpio.length >= 3) {
+              return { titulo: limpio, fuente: fuenteUnico, conf: 1.0 };
+            }
+          }
+        }
+        const m = elegirMejorCandidato(cands, tituloOrig, autor, fecha, 'opac_signatura', quitarBarra);
+        return m ? { titulo: m[0], fuente: fuenteMulti, conf: m[1] } : null;
+      }
 
-          const sigBase = normalizarSignaturaBase(sig);
-          if (sigBase && sigBase !== sig.trim()) {
+      async function buscarEnOpac(sig, tituloOrig, autor, fecha, quitarBarra, pausaMs) {
+        const sigLimpia = String(sig || '').trim();
+        const esExp = sigLimpia.toUpperCase().startsWith('EXP');
+        if (sigLimpia && !esExp && !sigLimpia.includes(' ')) {
+          const sigFmt = `(${sigLimpia.replace(/\//g, '!')}.t852.)`;
+          const html = await fetchUrl(`${OPAC_BASE_URL}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(sigFmt)}${FILTRO_BIBLIOTECA}`, pausaMs);
+          const resExacta = resolverPorSignaturaOpac(html, tituloOrig, autor, fecha, quitarBarra, 'opac:t852_unico', 'opac:t852');
+          if (resExacta) return resExacta;
+
+          if (state.stopRequested) return null;
+          const sigBase = normalizarSignaturaBase(sigLimpia);
+          if (sigBase && sigBase !== sigLimpia) {
             const baseFmt = `(${sigBase.replace(/\//g, '!')}.t852.)`;
             const html2 = await fetchUrl(`${OPAC_BASE_URL}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(baseFmt)}${FILTRO_BIBLIOTECA}`, pausaMs);
-            const m2 = elegirMejorCandidato(extraerCandidatosOpac(html2), tituloOrig, autor, fecha, 'opac_signatura', quitarBarra);
-            if (m2) return { titulo: m2[0], fuente: 'opac:t852_base', conf: m2[1] };
+            const resBase = resolverPorSignaturaOpac(html2, tituloOrig, autor, fecha, quitarBarra, 'opac:t852_base_unico', 'opac:t852_base');
+            if (resBase) return resBase;
           }
         }
         const frases = generarFrasesConsulta(tituloOrig).slice(0, 2);
         const apellido = extraerApellidoPrincipal(autor);
         for (const [conFiltro, tag0, tag1] of [[FILTRO_BIBLIOTECA, 'opac:campos_bh', 'opac:kw4_bh'], ['', 'opac:global', 'opac:kw4_global']]) {
           for (let idx = 0; idx < frases.length; idx++) {
+            if (state.stopRequested) return null;
             const p = new URLSearchParams({ ACC: 'DOSEARCH', xsqf02: frases[idx] });
             if (apellido && idx === 0) p.set('xsqf03', apellido);
             const html = await fetchUrl(`${OPAC_BASE_URL}?${p.toString()}${conFiltro}`, pausaMs);
@@ -1307,8 +1356,8 @@
         const minConfPct = Math.max(50, Math.min(100, parseFloat($('optMinConf').value) || 95));
         state.minConfianza = minConfPct / 100;
         const limite = parseInt($('optLimit').value, 10) || 0;
-        const concurrencia = Math.max(1, Math.min(12, parseInt($('optConcurrency').value, 10) || 4));
-        const pausaOpac = Math.max(50, parseInt($('optPausaOpac').value, 10) || 250);
+        const concurrencia = Math.max(1, Math.min(12, parseInt($('optConcurrency').value, 10) || 2));
+        const pausaOpac = Math.max(100, parseInt($('optPausaOpac').value, 10) || 1500);
         const quitarBarra = $('optStripSlash').value === '1';
 
         if (!state.proxyAvailable) {
