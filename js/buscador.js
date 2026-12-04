@@ -123,8 +123,11 @@
         if (cacheCaratulas.has(basePath)) return cacheCaratulas.get(basePath);
 
         const promesa = (async () => {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
             try {
-                const res = await fetch(`${basePath}caratulas.json`);
+                const res = await fetch(`${basePath}caratulas.json`, ctrl ? { signal: ctrl.signal } : undefined);
+                if (timer) clearTimeout(timer);
                 if (!res.ok) return null;
                 const data = await res.json();
                 const porObra = new Map();
@@ -169,6 +172,8 @@
                 return porObra.size > 0 ? { porObra, porObraSinAnio } : null;
             } catch (e) {
                 return null;
+            } finally {
+                if (timer) clearTimeout(timer);
             }
         })();
 

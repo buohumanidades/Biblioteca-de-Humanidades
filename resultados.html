@@ -51,6 +51,7 @@
             to { transform: rotate(360deg); }
         }
         .svg-spin { animation: spin 1s linear infinite; }
+        .hidden { display: none !important; }
     </style>
 </head>
 <body id="top" class="antialiased selection:bg-sand selection:text-stone-900 min-h-screen flex flex-col justify-between">
@@ -301,19 +302,22 @@
         </div>
     </footer>
 
-    <script src="js/utils.js"></script>
-    <script src="js/signaturas.js"></script>
-    <script src="js/buscador.js"></script>
-    <script src="js/horarios.js"></script>
+    <script src="js/utils.js?v=20261204"></script>
+    <script src="js/signaturas.js?v=20261204"></script>
+    <script src="js/buscador.js?v=20261204"></script>
+    <script src="js/horarios.js?v=20261204"></script>
     <script>
         const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxL7egiu3-kyNvDc9KS6AWHcn1iEs3DD8_ty6DkeCHHeUdMghmnjyFSBMFqfwUWi9FN/exec";
         const { escapeHTML, limpiarTexto, construirUrlOpac, copiarTexto } = window.BUOUtils;
-        const {
-            cargarCatalogoLibros,
-            ejecutarAlgoritmoBusqueda,
-            cargarMapaCaratulas,
-            resolverCaratulaLibro
-        } = window.BUOBuscador;
+        const buscadorApi = window.BUOBuscador || {};
+        const cargarCatalogoLibros = buscadorApi.cargarCatalogoLibros;
+        const ejecutarAlgoritmoBusqueda = buscadorApi.ejecutarAlgoritmoBusqueda;
+        const cargarMapaCaratulas = typeof buscadorApi.cargarMapaCaratulas === 'function'
+            ? buscadorApi.cargarMapaCaratulas
+            : () => Promise.resolve(null);
+        const resolverCaratulaLibro = typeof buscadorApi.resolverCaratulaLibro === 'function'
+            ? buscadorApi.resolverCaratulaLibro
+            : (_mapa, libro) => (libro && (libro.caratula || libro.portada)) || '';
         const {
             extraerSignaturaBase,
             normalizarSigBusqueda,
@@ -789,25 +793,37 @@
                 sincronizarBotonLimpiar();
             }
 
-            promesaCatalogo = Promise.all([
-                cargarCatalogoLibros(''),
-                obtenerDatosUbicacion('').catch(() => null),
-                cargarMapaCaratulas('').catch(() => null)
-            ]).then(([libros, datosUbi, mapaCaratulas]) => {
-                listaLibrosGlobal = libros;
-                datosUbicacionGlobal = datosUbi;
-                mapaCaratulasGlobal = mapaCaratulas;
-            }).catch(() => {
-                listaLibrosGlobal = [];
-            });
+            try {
+                promesaCatalogo = Promise.all([
+                    typeof cargarCatalogoLibros === 'function' ? cargarCatalogoLibros('').catch(() => []) : Promise.resolve([]),
+                    obtenerDatosUbicacion('').catch(() => null),
+                    Promise.resolve().then(() => cargarMapaCaratulas('')).catch(() => null)
+                ]).then(([libros, datosUbi, mapaCaratulas]) => {
+                    listaLibrosGlobal = Array.isArray(libros) ? libros : [];
+                    datosUbicacionGlobal = datosUbi;
+                    mapaCaratulasGlobal = mapaCaratulas;
+                }).catch(() => {
+                    listaLibrosGlobal = [];
+                });
 
-            await promesaCatalogo;
+                await promesaCatalogo;
 
-            if (queryActual) {
-                renderizarResultados(ejecutarAlgoritmoBusqueda(listaLibrosGlobal, queryActual));
-            } else {
+                if (queryActual) {
+                    renderizarResultados(ejecutarAlgoritmoBusqueda(listaLibrosGlobal, queryActual));
+                    if (listaLibrosGlobal.length === 0 && window.location.protocol === 'file:') {
+                        document.getElementById('texto-sin-resultados').innerHTML =
+                            'No se pueden cargar los ficheros <code class="font-mono">libros*.json</code> abriendo el HTML directamente con doble clic (<code class="font-mono">file://</code>). Abre la web con <strong>abrir_local.bat</strong> o desde un servidor web.';
+                    }
+                } else {
+                    document.getElementById('estado-inicial').classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('Error inicializando resultados:', err);
+                document.getElementById('sin-resultados').classList.remove('hidden');
+                document.getElementById('texto-sin-resultados').textContent =
+                    'Ha ocurrido un problema al cargar el catálogo local. Recarga la página (Ctrl+F5) o consulta el OPAC general:';
+            } finally {
                 document.getElementById('loader').classList.add('hidden');
-                document.getElementById('estado-inicial').classList.remove('hidden');
             }
         }
 
@@ -829,8 +845,18 @@
             document.getElementById('filtro-vacio').classList.add('hidden');
             document.getElementById('lista-resultados').innerHTML = '';
 
-            if (promesaCatalogo) await promesaCatalogo;
-            renderizarResultados(ejecutarAlgoritmoBusqueda(listaLibrosGlobal, query));
+            try {
+                if (promesaCatalogo) {
+                    document.getElementById('loader').classList.remove('hidden');
+                    await promesaCatalogo;
+                }
+                renderizarResultados(ejecutarAlgoritmoBusqueda(listaLibrosGlobal, query));
+            } catch (err) {
+                console.error('Error ejecutando búsqueda:', err);
+                document.getElementById('sin-resultados').classList.remove('hidden');
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+            }
         }
 
         document.addEventListener('keydown', (e) => {
@@ -870,7 +896,11 @@
             }
         });
 
-        document.addEventListener("DOMContentLoaded", inicializarPaginaResultados);
+        if (document.readyState === 'loading') {
+            document.addEventListener("DOMContentLoaded", inicializarPaginaResultados);
+        } else {
+            inicializarPaginaResultados();
+        }
     </script>
 </body>
 </html>
