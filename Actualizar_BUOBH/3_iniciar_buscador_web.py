@@ -53,6 +53,7 @@ class BuscadorHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -95,7 +96,14 @@ class BuscadorHandler(SimpleHTTPRequestHandler):
             )
             ctx = ssl.create_default_context()
             try:
-                with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+                try:
+                    resp_cm = urllib.request.urlopen(req, timeout=20, context=ctx)
+                except urllib.error.URLError as ue:
+                    if isinstance(ue.reason, ssl.SSLCertVerificationError):
+                        resp_cm = urllib.request.urlopen(req, timeout=20, context=ssl._create_unverified_context())
+                    else:
+                        raise
+                with resp_cm as resp:
                     data = resp.read()
                     ctype = resp.headers.get("Content-Type", "text/plain; charset=utf-8")
                     self.send_response(resp.status)

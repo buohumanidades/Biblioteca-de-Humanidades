@@ -560,6 +560,10 @@
       async function run() {
         showErr('');
         if (!state.proxyOk) await detectEnv();
+        if (!state.proxyOk) {
+          showErr('No se ha detectado el proxy local (puerto 8010). Sin él, el navegador bloquea el acceso al OPAC de UniOvi por seguridad CORS ("Failed to fetch"). Abre el buscador haciendo doble clic en "3_abrir_buscador.bat" dentro de la carpeta Actualizar_BUOBH.');
+          return;
+        }
 
         let crudos;
         try {
