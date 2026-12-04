@@ -339,6 +339,10 @@
           <input id="optMinConf" type="number" min="50" max="100" step="1" value="95" />
         </div>
         <div class="field-group">
+          <label for="optAutosaveEvery">Autoguardado cada (títulos revisados)</label>
+          <input id="optAutosaveEvery" type="number" min="1" max="500" step="1" value="25" />
+        </div>
+        <div class="field-group">
           <label for="optLimit">Límite de registros (0 = todos)</label>
           <input id="optLimit" type="number" min="0" step="1" value="0" />
         </div>
@@ -359,10 +363,13 @@
         </div>
       </div>
 
+      <div id="recoveryBanner" class="notice-box" style="margin-bottom:12px;"></div>
+
       <div class="btn-row">
         <button id="btnStart" class="btn btn-primary btn-lg" type="button" disabled>Iniciar búsqueda de títulos</button>
         <button id="btnPause" class="btn btn-warning" type="button" style="display:none;">Pausar</button>
-        <button id="btnStop" class="btn btn-danger" type="button" style="display:none;">Detener y conservar progreso</button>
+        <button id="btnStop" class="btn btn-danger" type="button" style="display:none;">Detener y guardar progreso</button>
+        <span id="autosaveStatus" style="font-size:0.83rem; color:var(--success); font-weight:600;"></span>
       </div>
 
       <div id="errorBox" class="error-box"></div>
@@ -931,6 +938,14 @@
           cands.push({ titulo: t, autor: String(autor || '').trim(), anio: extraerAnio(anio), fuente: 'opac' });
         };
 
+        // 0. Selectores nativos del OPAC UniOvi AbsysNet (.js-T245 título + .js-T1XX autor)
+        doc.querySelectorAll('.js-T245').forEach((tEl) => {
+          const parent = tEl.parentElement || doc;
+          const aEl = parent.querySelector('.js-T1XX');
+          const fEl = parent.querySelector('.js-T260, .js-T264, .c_docs_f');
+          add(tEl.textContent, aEl ? aEl.textContent : '', fEl ? fEl.textContent : parent.textContent);
+        });
+
         // 1. Lista de resultados AbsysNet (c_docs_t / c_docs_a / c_docs_f)
         const docBlocks = doc.querySelectorAll('.c_docs, .c-docs, li[class*="doc"], tr');
         docBlocks.forEach((blk) => {
@@ -1432,6 +1447,45 @@
           $('btnRunSubstitute').disabled = state.foundRecords.length === 0 || state.librosFiles.length === 0;
         }
 
+        const autosaveEvery = Math.max(1, parseInt($('optAutosaveEvery').value, 10) || 25);
+        let lastAutosavedRegs = 0;
+        let autosaveChain = Promise.resolve();
+
+        function triggerAutosave(currentCount, isFinal = false) {
+          autosaveChain = autosaveChain.then(async () => {
+            const hora = new Date().toLocaleTimeString('es-ES');
+            const finalStr = JSON.stringify(state.foundRecords, null, 2);
+            const nfStr = JSON.stringify(state.notFoundRecords, null, 2);
+            let destino = 'navegador';
+
+            // 1. Escritura directa en carpeta si el usuario abrió la carpeta con lectura/escritura
+            if (state.dirHandle) {
+              try {
+                await writeToDir('final.json', new Blob([finalStr], { type: 'application/json;charset=utf-8' }));
+                await writeToDir('no_encontrados.json', new Blob([nfStr], { type: 'application/json;charset=utf-8' }));
+                destino = 'disco (final.json y no_encontrados.json)';
+              } catch (_) {}
+            }
+
+            // 2. Respaldo automático en localStorage para recuperación ante cierre accidental
+            try {
+              localStorage.setItem('buobh_buscarenopac_autosave', JSON.stringify({
+                savedAt: new Date().toISOString(),
+                foundRecords: state.foundRecords,
+                notFoundRecords: state.notFoundRecords,
+                foundMeta: state.foundMeta
+              }));
+            } catch (_) {}
+
+            $('autosaveStatus').textContent = `${isFinal ? 'Guardado final' : 'Autoguardado'} (${fmtNum(currentCount)} revisados · ${hora} · ${destino})`;
+          });
+          return autosaveChain;
+        }
+
+        $('autosaveStatus').textContent = state.dirHandle
+          ? `Autoguardado en disco activo cada ${autosaveEvery} títulos`
+          : `Autoguardado en navegador activo cada ${autosaveEvery} títulos (abre carpeta para guardar directo en disco)`;
+
         async function worker() {
           while (!state.stopRequested) {
             while (state.paused && !state.stopRequested) await sleep(200);
@@ -1458,11 +1512,16 @@
             hechosRegs += g.regs.length;
             refreshLiveUI();
             if (hechosGrupos % 5 === 0 || hechosGrupos === grupos.length) renderTable();
+            if (hechosRegs - lastAutosavedRegs >= autosaveEvery) {
+              lastAutosavedRegs = hechosRegs;
+              await triggerAutosave(hechosRegs, false);
+            }
           }
         }
 
         refreshLiveUI();
         await Promise.all(Array.from({ length: concurrencia }, () => worker()));
+        await triggerAutosave(hechosRegs, true);
 
         state.running = false;
         $('btnStart').disabled = !state.truncadosFile;
@@ -1687,6 +1746,39 @@
         } catch (err) { showError(`Error al guardar los JSON en disco: ${err.message}`); }
       });
 
+      function checkAutosaveRecovery() {
+        try {
+          const raw = localStorage.getItem('buobh_buscarenopac_autosave');
+          if (!raw) return;
+          const snap = JSON.parse(raw);
+          const nFound = Array.isArray(snap.foundRecords) ? snap.foundRecords.length : 0;
+          const nNotFound = Array.isArray(snap.notFoundRecords) ? snap.notFoundRecords.length : 0;
+          if (!nFound && !nNotFound) return;
+          const fecha = snap.savedAt ? new Date(snap.savedAt).toLocaleString('es-ES') : '';
+          const banner = $('recoveryBanner');
+          banner.className = 'notice-box ok visible';
+          banner.innerHTML = `<strong>Sesión autoguardada encontrada</strong> (${escapeHtml(fecha)}): <strong>${fmtNum(nFound)}</strong> encontrados y <strong>${fmtNum(nNotFound)}</strong> no encontrados.
+            <button id="btnRestoreSnap" class="btn btn-success btn-sm" type="button" style="margin-left:8px;">Restaurar resultados</button>
+            <button id="btnClearSnap" class="btn btn-outline btn-sm" type="button" style="margin-left:4px;">Descartar</button>`;
+          $('btnRestoreSnap').addEventListener('click', () => {
+            state.foundRecords = snap.foundRecords || [];
+            state.notFoundRecords = snap.notFoundRecords || [];
+            state.foundMeta = snap.foundMeta || state.foundRecords.map((r) => ({ orig: r.titulo || '', final: r.titulo || '', source: 'restaurado', conf: 1, rec: r }));
+            $('resultsSection').classList.remove('section-hidden');
+            $('badgeFound').textContent = fmtNum(state.foundRecords.length);
+            $('badgeNotFound').textContent = fmtNum(state.notFoundRecords.length);
+            $('btnRunSubstitute').disabled = state.foundRecords.length === 0 || state.librosFiles.length === 0;
+            renderTable();
+            banner.classList.remove('visible');
+          });
+          $('btnClearSnap').addEventListener('click', () => {
+            localStorage.removeItem('buobh_buscarenopac_autosave');
+            banner.classList.remove('visible');
+          });
+        } catch (_) {}
+      }
+
+      checkAutosaveRecovery();
       detectEnvironment();
       updateFilesUI();
     })();
