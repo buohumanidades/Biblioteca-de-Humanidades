@@ -67,79 +67,81 @@ async def procesar_ficheros():
                     titulo_orig = registro.get("titulo", "")
                     
                     titulo_encontrado = None
-                    elementos_titulo = []
                     html = ""
-                    
-                    if signatura.lower().startswith('hg'):
-                        palabras_titulo_json = titulo_orig.split()
-                        
-                        while len(palabras_titulo_json) >= 3:
-                            titulo_intento = " ".join(palabras_titulo_json)
-                            terminos_busqueda = f"{titulo_intento} {autor_json}".strip()
-                            query_codificada = urllib.parse.quote(terminos_busqueda)
-                            url_busqueda = f"https://absysweb.cpd.uniovi.es/cgi-bin/abnetopac?ACC=DOSEARCH&xsqf99={query_codificada}{FILTRO_BIBLIOTECA}"
-                            
-                            await page.goto(url_busqueda)
-                            await page.wait_for_load_state("networkidle")
-                            
-                            html = await page.content()
-                            soup = BeautifulSoup(html, 'html.parser')
-                            elementos_titulo = soup.select(".js-T245")
-                            
-                            if elementos_titulo:
-                                break 
-                                
-                            palabras_titulo_json.pop()
-                            await asyncio.sleep(2) 
-                            
-                    else:
-                        sig_formateada = f"({signatura.replace('/', '!')}.t852.)"
-                        url_busqueda = f"https://absysweb.cpd.uniovi.es/cgi-bin/abnetopac?ACC=DOSEARCH&xsqf99={sig_formateada}{FILTRO_BIBLIOTECA}"
-                        await page.goto(url_busqueda)
-                        await page.wait_for_load_state("networkidle")
-                        html = await page.content()
-                        soup = BeautifulSoup(html, 'html.parser')
-                        elementos_titulo = soup.select(".js-T245")
 
-                    if elementos_titulo:
-                        for el_titulo in elementos_titulo:
+                    def validar_candidatos(elementos, modo):
+                        for el_titulo in elementos:
                             texto_web = el_titulo.get_text(strip=True)
                             texto_web_limpio = limpiar_texto(texto_web)
                             coincidencia = False
-                            
-                            if signatura.lower().startswith('hg'):
+
+                            if modo == "titulo":
                                 palabras_json_comp = titulo_orig.split()
-                                
                                 if len(palabras_json_comp) >= 3:
                                     while len(palabras_json_comp) >= 3:
                                         candidato = " ".join(palabras_json_comp)
                                         candidato_limpio = limpiar_texto(candidato)
-                                        
-                                        if candidato_limpio in texto_web_limpio:
+                                        if candidato_limpio and candidato_limpio in texto_web_limpio:
                                             coincidencia = True
                                             break
                                         palabras_json_comp.pop()
                                 else:
                                     candidato_limpio = limpiar_texto(titulo_orig)
-                                    if candidato_limpio in texto_web_limpio:
+                                    if candidato_limpio and candidato_limpio in texto_web_limpio:
                                         coincidencia = True
                             else:
                                 palabras_clave_titulo = " ".join(limpiar_texto(titulo_orig).split()[:2])
                                 palabras_web_2 = " ".join(texto_web_limpio.split()[:2])
-                                if palabras_clave_titulo == palabras_web_2:
+                                if palabras_clave_titulo and palabras_clave_titulo == palabras_web_2:
                                     coincidencia = True
-                            
+
                             if coincidencia:
                                 el_autor = el_titulo.parent.select_one(".js-T1XX")
                                 if el_autor and autor_json:
                                     autor_web_limpio = limpiar_texto(el_autor.get_text(strip=True))
                                     autor_json_limpio = limpiar_texto(autor_json)
                                     if autor_json_limpio in autor_web_limpio or autor_web_limpio in autor_json_limpio:
-                                        titulo_encontrado = texto_web
-                                        break
+                                        return texto_web
                                 else:
-                                    titulo_encontrado = texto_web
-                                    break
+                                    return texto_web
+                        return None
+
+                    # 1.º intento: búsqueda por título (+ autor), recortando palabras hasta 3
+                    palabras_titulo_json = titulo_orig.split()
+                    min_palabras = min(3, len(palabras_titulo_json))
+                    while len(palabras_titulo_json) >= min_palabras and min_palabras > 0:
+                        titulo_intento = " ".join(palabras_titulo_json)
+                        terminos_busqueda = f"{titulo_intento} {autor_json}".strip()
+                        query_codificada = urllib.parse.quote(terminos_busqueda)
+                        url_busqueda = f"https://absysweb.cpd.uniovi.es/cgi-bin/abnetopac?ACC=DOSEARCH&xsqf99={query_codificada}{FILTRO_BIBLIOTECA}"
+
+                        await page.goto(url_busqueda)
+                        await page.wait_for_load_state("networkidle")
+
+                        html = await page.content()
+                        soup = BeautifulSoup(html, 'html.parser')
+                        elementos_titulo = soup.select(".js-T245")
+
+                        if elementos_titulo:
+                            titulo_encontrado = validar_candidatos(elementos_titulo, "titulo")
+                            break
+
+                        if len(palabras_titulo_json) <= 3:
+                            break
+                        palabras_titulo_json.pop()
+                        await asyncio.sleep(2)
+
+                    # 2.º intento: si no se encontró por título, búsqueda por signatura (.t852.)
+                    if not titulo_encontrado:
+                        sig_formateada = f"({signatura.replace('/', '!')}.t852.)"
+                        url_busqueda = f"https://absysweb.cpd.uniovi.es/cgi-bin/abnetopac?ACC=DOSEARCH&xsqf99={urllib.parse.quote(sig_formateada)}{FILTRO_BIBLIOTECA}"
+                        await page.goto(url_busqueda)
+                        await page.wait_for_load_state("networkidle")
+                        html = await page.content()
+                        soup = BeautifulSoup(html, 'html.parser')
+                        elementos_titulo = soup.select(".js-T245")
+                        if elementos_titulo:
+                            titulo_encontrado = validar_candidatos(elementos_titulo, "signatura")
                     
                     if titulo_encontrado:
                         registro["titulo"] = titulo_encontrado
