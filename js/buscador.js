@@ -8,27 +8,49 @@
 
     function normalizarRegistroLibro(item) {
         const { limpiarTexto } = global.BUOUtils;
-        let autor, titulo, fecha, signatura;
+        let autor, titulo, fecha, signatura, ejemplares;
         if (Array.isArray(item)) {
             autor = String(item[0] || '').trim();
             titulo = String(item[1] || '').trim();
             fecha = String(item[2] || '').trim();
             signatura = String(item[3] || '').trim();
+            ejemplares = Math.max(1, parseInt(item[4], 10) || 1);
         } else {
             autor = String(item.autor || item.Autor || item.AUTOR || '').trim();
             titulo = String(item.titulo || item.Titulo || item.TITULO || '').trim();
             fecha = String(item.fecha || item.Fecha || item.FECHA || '').trim();
             signatura = String(item.signatura || item.Signatura || item.SIGNATURA || '').trim();
+            ejemplares = Math.max(1, parseInt(item.ejemplares || item.Ejemplares, 10) || 1);
         }
         return {
             autor,
             titulo,
             fecha,
             signatura,
+            ejemplares,
             _aNorm: limpiarTexto(autor),
             _tNorm: limpiarTexto(titulo),
             _sNorm: limpiarTexto(signatura)
         };
+    }
+
+    function agruparConEjemplares(lista) {
+        const mapa = new Map();
+        for (const item of lista) {
+            const sigKey = String(item.signatura || '').trim().toUpperCase();
+            const titKey = item._tNorm || String(item.titulo || '').trim().toLowerCase();
+            const idUnico = sigKey + '|' + titKey;
+            const cant = Math.max(1, parseInt(item.ejemplares, 10) || 1);
+            if (!mapa.has(idUnico)) {
+                mapa.set(idUnico, { ...item, ejemplares: cant });
+            } else {
+                const existente = mapa.get(idUnico);
+                existente.ejemplares += cant;
+                if (!existente.fecha && item.fecha) existente.fecha = item.fecha;
+                if ((!existente.autor || existente.autor === 'Sin autor') && item.autor) existente.autor = item.autor;
+            }
+        }
+        return Array.from(mapa.values());
     }
 
     async function cargarCatalogoLibros(basePath = '') {
@@ -101,14 +123,19 @@
 
         let resultados = [];
 
-        // 0. Búsqueda por Signatura
+        // 0. Búsqueda por Signatura (HG y resto de códigos de sala/depósito)
+        const pareceSignatura = /^(HG|HR|HI|HT|HE|HMONT|HMSR|AC|F|H|L)\s*\d/i.test(textoLimpioBusqueda)
+            || textoLimpioBusqueda.toUpperCase().startsWith('HG')
+            || textoLimpioBusqueda.length <= 6;
         const resultadosSignatura = librosNormalizados.filter(libro => libro._sNorm.includes(queryNorm));
-        if (resultadosSignatura.length > 0 && (textoLimpioBusqueda.toUpperCase().startsWith('HG') || textoLimpioBusqueda.length <= 6)) {
+        if (resultadosSignatura.length > 0 && pareceSignatura) {
+            const agrupadosSig = agruparConEjemplares(resultadosSignatura);
+            agrupadosSig.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
             return {
                 tipo: 'signatura',
                 terminoUsado: textoLimpioBusqueda,
-                resultados: resultadosSignatura,
-                total: resultadosSignatura.length
+                resultados: agrupadosSig,
+                total: agrupadosSig.length
             };
         }
 
@@ -142,17 +169,8 @@
             }
         }
 
-        resultados.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
-
-        const vistos = new Set();
-        const resultadosUnicos = [];
-        for (const item of resultados) {
-            const idUnico = item.signatura + '|' + item.titulo;
-            if (!vistos.has(idUnico)) {
-                vistos.add(idUnico);
-                resultadosUnicos.push(item);
-            }
-        }
+        const resultadosUnicos = agruparConEjemplares(resultados);
+        resultadosUnicos.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
 
         return {
             tipo: 'titulo_autor',
@@ -164,6 +182,7 @@
 
     global.BUOBuscador = {
         normalizarRegistroLibro,
+        agruparConEjemplares,
         cargarCatalogoLibros,
         ejecutarAlgoritmoBusqueda
     };

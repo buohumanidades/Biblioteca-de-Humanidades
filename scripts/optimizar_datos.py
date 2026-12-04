@@ -24,18 +24,26 @@ def normalizar_para_comparacion(texto):
 
 
 def extraer_campos_libro(item):
-    """Soporta tanto objetos JSON como arrays compactos [autor, titulo, fecha, signatura]."""
+    """Soporta tanto objetos JSON como arrays compactos [autor, titulo, fecha, signatura, ejemplares?]."""
     if isinstance(item, list):
         autor = str(item[0] if len(item) > 0 else "").strip()
         titulo = str(item[1] if len(item) > 1 else "").strip()
         fecha = str(item[2] if len(item) > 2 else "").strip()
         signatura = str(item[3] if len(item) > 3 else "").strip()
-        return autor, titulo, fecha, signatura
+        try:
+            ejemplares = max(1, int(item[4])) if len(item) > 4 else 1
+        except (TypeError, ValueError):
+            ejemplares = 1
+        return autor, titulo, fecha, signatura, ejemplares
     autor = str(item.get("autor") or item.get("Autor") or item.get("AUTOR") or "").strip()
     titulo = str(item.get("titulo") or item.get("Titulo") or item.get("TITULO") or "").strip()
     fecha = str(item.get("fecha") or item.get("Fecha") or item.get("FECHA") or "").strip()
     signatura = str(item.get("signatura") or item.get("Signatura") or item.get("SIGNATURA") or "").strip()
-    return autor, titulo, fecha, signatura
+    try:
+        ejemplares = max(1, int(item.get("ejemplares") or item.get("Ejemplares") or 1))
+    except (TypeError, ValueError):
+        ejemplares = 1
+    return autor, titulo, fecha, signatura, ejemplares
 
 
 def optimizar_imagenes():
@@ -92,15 +100,15 @@ def pre_cruzar_grado3(libros_brutos):
     by_full = {}
     by_9 = {}
     for item in libros_brutos:
-        _, titulo, _, signatura = extraer_campos_libro(item)
+        _, titulo, _, signatura, ejemplares = extraer_campos_libro(item)
         words = normalizar_para_comparacion(titulo)
         if not words:
             continue
         full_k = " ".join(words)
-        by_full.setdefault(full_k, []).append((signatura, titulo))
+        by_full.setdefault(full_k, []).append((signatura, titulo, ejemplares))
         if len(words) > 9:
             k9 = " ".join(words[:9])
-            by_9.setdefault(k9, []).append((signatura, titulo))
+            by_9.setdefault(k9, []).append((signatura, titulo, ejemplares))
 
     for entry in grado_data:
         obra_titulo = entry.get("Obra/Título", "")
@@ -110,12 +118,12 @@ def pre_cruzar_grado3(libros_brutos):
             continue
         matches = by_9.get(" ".join(words[:9]), []) if len(words) > 9 else by_full.get(" ".join(words), [])
         mapa = {}
-        for sig, tit in matches:
+        for sig, tit, cant in matches:
             key = f"{sig}|{tit}"
             if key in mapa:
-                mapa[key]["ejemplares"] += 1
+                mapa[key]["ejemplares"] += cant
             else:
-                mapa[key] = {"signatura": sig, "titulo": tit, "ejemplares": 1}
+                mapa[key] = {"signatura": sig, "titulo": tit, "ejemplares": cant}
         entry["disponibilidad"] = list(mapa.values())
 
     before = os.path.getsize(grado_path)
@@ -125,9 +133,20 @@ def pre_cruzar_grado3(libros_brutos):
     print(f"Grados/grado3.json pre-cruzado y minificado: {before} B -> {after} B")
 
 
+def detectar_archivos_libros():
+    """Detecta todos los ficheros libros1.json, libros2.json, ... ordenados numéricamente."""
+    encontrados = []
+    for nombre in os.listdir(ROOT):
+        m = re.match(r"^libros(\d+)\.json$", nombre)
+        if m:
+            encontrados.append((int(m.group(1)), nombre))
+    encontrados.sort(key=lambda x: x[0])
+    return [nombre for _, nombre in encontrados] or ["libros1.json", "libros2.json", "libros3.json"]
+
+
 def optimizar_libros_principales():
-    """Compacta libros1..3.json en arrays [autor, titulo, fecha, signatura] sin EXP ni duplicados."""
-    rutas = ["libros1.json", "libros2.json", "libros3.json"]
+    """Compacta libros1..N.json en arrays [autor, titulo, fecha, signatura, ejemplares?] sin perder ejemplares."""
+    rutas = detectar_archivos_libros()
     libros_brutos = []
     before_total = 0
     for rel in rutas:
@@ -139,15 +158,32 @@ def optimizar_libros_principales():
 
     pre_cruzar_grado3(libros_brutos)
 
-    compactos = []
-    vistos = set()
+    agrupados = {}
+    orden_claves = []
     for item in libros_brutos:
-        autor, titulo, fecha, sig = extraer_campos_libro(item)
+        autor, titulo, fecha, sig, cant = extraer_campos_libro(item)
         if sig.upper().startswith("EXP"):
             continue
-        key = (sig, titulo)
-        if key not in vistos:
-            vistos.add(key)
+        key = (sig.upper(), titulo.lower())
+        if key not in agrupados:
+            agrupados[key] = [autor, titulo, fecha, sig, cant]
+            orden_claves.append(key)
+        else:
+            reg = agrupados[key]
+            reg[4] += cant
+            if not reg[2] and fecha:
+                reg[2] = fecha
+            if not reg[0] and autor:
+                reg[0] = autor
+
+    compactos = []
+    total_ejemplares = 0
+    for key in orden_claves:
+        autor, titulo, fecha, sig, cant = agrupados[key]
+        total_ejemplares += cant
+        if cant > 1:
+            compactos.append([autor, titulo, fecha, sig, cant])
+        else:
             compactos.append([autor, titulo, fecha, sig])
 
     chunk_size = (len(compactos) + len(rutas) - 1) // len(rutas)
@@ -159,7 +195,7 @@ def optimizar_libros_principales():
             json.dump(trozo, fh, ensure_ascii=False, separators=(",", ":"))
         after_total += os.path.getsize(p)
 
-    print(f"libros1..3.json compactados: {before_total/1024/1024:.2f} MiB -> {after_total/1024/1024:.2f} MiB ({len(compactos)} registros)")
+    print(f"{', '.join(rutas)} compactados: {before_total/1024/1024:.2f} MiB -> {after_total/1024/1024:.2f} MiB ({len(compactos)} títulos/signaturas · {total_ejemplares} ejemplares)")
 
 
 def optimizar_grados_libros():
@@ -215,7 +251,7 @@ def minificar_auxiliares_y_manifest():
 
     manifest_path = os.path.join(ROOT, "manifest.json")
     manifest = {
-        "libros": ["libros1.json", "libros2.json", "libros3.json"],
+        "libros": detectar_archivos_libros(),
         "gradosLibros": ["Grados/libros_1.json", "Grados/libros_2.json"],
     }
     with open(manifest_path, "w", encoding="utf-8") as fh:
