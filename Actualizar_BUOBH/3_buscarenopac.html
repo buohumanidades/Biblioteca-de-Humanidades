@@ -470,81 +470,91 @@
       // =========================================================================
       const domParser = new DOMParser();
 
-      async function buscarRegistroEnOpac(registro, delayEntreIntentosHg) {
-        const signatura = String(registro.signatura || '');
-        const autorJson = String(registro.Autor || registro.autor || '').trim();
-        const tituloOrig = String(registro.titulo || '');
+      function validarElementosOpac(elementosTitulo, tituloOrig, autorJson, modo) {
+        for (const elTitulo of elementosTitulo) {
+          const textoWeb = (elTitulo.textContent || '').trim();
+          const textoWebLimpio = limpiarTexto(textoWeb);
+          let coincidencia = false;
 
-        let elementosTitulo = [];
-
-        if (signatura.toLowerCase().startsWith('hg')) {
-          const palabras = tituloOrig.split(/\s+/).filter(Boolean);
-          while (palabras.length >= 3) {
-            const tituloIntento = palabras.join(' ');
-            const terminos = `${tituloIntento} ${autorJson}`.trim();
-            const url = `${OPAC_BASE}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(terminos)}${FILTRO_BIBLIOTECA}`;
-            const html = await fetchOpac(url);
-            const doc = domParser.parseFromString(html, 'text/html');
-            elementosTitulo = Array.from(doc.querySelectorAll('.js-T245'));
-            if (elementosTitulo.length > 0) break;
-            palabras.pop();
-            if (state.stop) break;
-            await sleep(delayEntreIntentosHg);
-          }
-        } else {
-          const sigFormateada = `(${signatura.replace(/\//g, '!')}.t852.)`;
-          const url = `${OPAC_BASE}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(sigFormateada)}${FILTRO_BIBLIOTECA}`;
-          const html = await fetchOpac(url);
-          const doc = domParser.parseFromString(html, 'text/html');
-          elementosTitulo = Array.from(doc.querySelectorAll('.js-T245'));
-        }
-
-        let tituloEncontrado = null;
-        if (elementosTitulo.length > 0) {
-          for (const elTitulo of elementosTitulo) {
-            const textoWeb = (elTitulo.textContent || '').trim();
-            const textoWebLimpio = limpiarTexto(textoWeb);
-            let coincidencia = false;
-
-            if (signatura.toLowerCase().startsWith('hg')) {
-              const palabrasComp = tituloOrig.split(/\s+/).filter(Boolean);
-              if (palabrasComp.length >= 3) {
-                while (palabrasComp.length >= 3) {
-                  const candLimpio = limpiarTexto(palabrasComp.join(' '));
-                  if (candLimpio && textoWebLimpio.includes(candLimpio)) {
-                    coincidencia = true;
-                    break;
-                  }
-                  palabrasComp.pop();
-                }
-              } else {
-                const candLimpio = limpiarTexto(tituloOrig);
-                if (candLimpio && textoWebLimpio.includes(candLimpio)) coincidencia = true;
-              }
-            } else {
-              const pClave = limpiarTexto(tituloOrig).split(' ').slice(0, 2).join(' ');
-              const pWeb = textoWebLimpio.split(' ').slice(0, 2).join(' ');
-              if (pClave && pClave === pWeb) coincidencia = true;
-            }
-
-            if (coincidencia) {
-              const parent = elTitulo.parentElement;
-              const elAutor = parent ? parent.querySelector('.js-T1XX') : null;
-              if (elAutor && autorJson) {
-                const autorWebLimpio = limpiarTexto((elAutor.textContent || '').trim());
-                const autorJsonLimpio = limpiarTexto(autorJson);
-                if (autorWebLimpio.includes(autorJsonLimpio) || autorJsonLimpio.includes(autorWebLimpio)) {
-                  tituloEncontrado = textoWeb;
+          if (modo === 'titulo') {
+            const palabrasComp = tituloOrig.split(/\s+/).filter(Boolean);
+            if (palabrasComp.length >= 3) {
+              while (palabrasComp.length >= 3) {
+                const candLimpio = limpiarTexto(palabrasComp.join(' '));
+                if (candLimpio && textoWebLimpio.includes(candLimpio)) {
+                  coincidencia = true;
                   break;
                 }
-              } else {
-                tituloEncontrado = textoWeb;
-                break;
+                palabrasComp.pop();
               }
+            } else {
+              const candLimpio = limpiarTexto(tituloOrig);
+              if (candLimpio && textoWebLimpio.includes(candLimpio)) coincidencia = true;
+            }
+          } else {
+            const pClave = limpiarTexto(tituloOrig).split(' ').slice(0, 2).join(' ');
+            const pWeb = textoWebLimpio.split(' ').slice(0, 2).join(' ');
+            if (pClave && pClave === pWeb) coincidencia = true;
+          }
+
+          if (coincidencia) {
+            const parent = elTitulo.parentElement;
+            const elAutor = parent ? parent.querySelector('.js-T1XX') : null;
+            if (elAutor && autorJson) {
+              const autorWebLimpio = limpiarTexto((elAutor.textContent || '').trim());
+              const autorJsonLimpio = limpiarTexto(autorJson);
+              if (autorWebLimpio.includes(autorJsonLimpio) || autorJsonLimpio.includes(autorWebLimpio)) {
+                return textoWeb;
+              }
+            } else {
+              return textoWeb;
             }
           }
         }
-        return tituloEncontrado;
+        return null;
+      }
+
+      async function buscarRegistroEnOpac(registro, delayEntreIntentos) {
+        const signatura = String(registro.signatura || '').trim();
+        const autorJson = String(registro.Autor || registro.autor || '').trim();
+        const tituloOrig = String(registro.titulo || '').trim();
+
+        // 1.º INTENTO: Buscar por TÍTULO (+ autor), recortando palabras hasta 3 si hace falta
+        const palabras = tituloOrig.split(/\s+/).filter(Boolean);
+        const minPalabras = Math.min(3, palabras.length);
+        while (palabras.length >= minPalabras && minPalabras > 0) {
+          const tituloIntento = palabras.join(' ');
+          const terminos = `${tituloIntento} ${autorJson}`.trim();
+          const urlTit = `${OPAC_BASE}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(terminos)}${FILTRO_BIBLIOTECA}`;
+          const htmlTit = await fetchOpac(urlTit);
+          const docTit = domParser.parseFromString(htmlTit, 'text/html');
+          const elsTit = Array.from(docTit.querySelectorAll('.js-T245'));
+          if (elsTit.length > 0) {
+            const encontrado = validarElementosOpac(elsTit, tituloOrig, autorJson, 'titulo');
+            if (encontrado) return encontrado;
+            break;
+          }
+          if (palabras.length <= 3) break;
+          palabras.pop();
+          if (state.stop) return null;
+          await sleep(delayEntreIntentos);
+        }
+
+        // 2.º INTENTO (si no encontró por título): Buscar por SIGNATURA (.t852.)
+        if (signatura && !state.stop) {
+          await sleep(Math.min(delayEntreIntentos, 600));
+          const sigFormateada = `(${signatura.replace(/\//g, '!')}.t852.)`;
+          const urlSig = `${OPAC_BASE}?ACC=DOSEARCH&xsqf99=${encodeURIComponent(sigFormateada)}${FILTRO_BIBLIOTECA}`;
+          const htmlSig = await fetchOpac(urlSig);
+          const docSig = domParser.parseFromString(htmlSig, 'text/html');
+          const elsSig = Array.from(docSig.querySelectorAll('.js-T245'));
+          if (elsSig.length > 0) {
+            const encontrado = validarElementosOpac(elsSig, tituloOrig, autorJson, 'signatura');
+            if (encontrado) return encontrado;
+          }
+        }
+
+        return null;
       }
 
       async function run() {
