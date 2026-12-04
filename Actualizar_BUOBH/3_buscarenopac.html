@@ -335,6 +335,10 @@
 
       <div class="options-grid">
         <div class="field-group">
+          <label for="optMinConf">Coincidencia mínima (%)</label>
+          <input id="optMinConf" type="number" min="50" max="100" step="1" value="95" />
+        </div>
+        <div class="field-group">
           <label for="optLimit">Límite de registros (0 = todos)</label>
           <input id="optLimit" type="number" min="0" step="1" value="0" />
         </div>
@@ -542,33 +546,43 @@
         }
 
         let proxyOk = false;
+        let proxyBase = '';
+        const candidatosProxy = [];
         if (location.protocol === 'http:' || location.protocol === 'https:') {
+          candidatosProxy.push('');
+        }
+        candidatosProxy.push('http://127.0.0.1:8010', 'http://localhost:8010');
+
+        for (const base of candidatosProxy) {
           try {
-            const resp = await fetch('/health', { cache: 'no-store' });
+            const resp = await fetch(`${base}/health`, { cache: 'no-store' });
             if (resp.ok) {
               const j = await resp.json();
-              proxyOk = Boolean(j && j.proxy);
+              if (j && j.proxy) {
+                proxyOk = true;
+                proxyBase = base;
+                break;
+              }
             }
           } catch (_) {}
         }
+
         state.proxyAvailable = proxyOk;
+        state.proxyBase = proxyBase;
         const notice = $('proxyNotice');
         if (proxyOk) {
+          const origenTxt = proxyBase || location.origin;
           $('proxyPill').className = 'status-pill ok';
           $('proxyPillText').textContent = 'Proxy local activo (OPAC + BNE + todas las fuentes)';
           notice.className = 'notice-box ok visible';
-          notice.innerHTML = '<strong>Modo completo activo:</strong> conectado al proxy local (<span class="mono">' + escapeHtml(location.origin) + '</span>). Puedes consultar <strong>OPAC UniOvi, BNE, BnF, DNB, LoC, Open Library y Google Books</strong> sin bloqueos CORS.';
+          notice.innerHTML = '<strong>Modo completo activo:</strong> conectado al proxy local (<span class="mono">' + escapeHtml(origenTxt) + '</span>). Puedes consultar <strong>OPAC UniOvi, BNE, BnF, DNB, LoC, Open Library y Google Books</strong> sin bloqueos CORS.';
         } else {
           $('proxyPill').className = 'status-pill warn';
-          $('proxyPillText').textContent = 'Sin proxy (solo OpenLibrary + Google Books)';
+          $('proxyPillText').textContent = 'Proxy local no detectado (puedes marcar todas las fuentes)';
           notice.className = 'notice-box visible';
-          notice.innerHTML = '<strong>Aviso CORS del navegador:</strong> has abierto este HTML directamente sin proxy local, por lo que el navegador bloquea las peticiones directas a <strong>OPAC UniOvi, BNE, BnF, DNB y LoC</strong>. Puedes usar ahora mismo <strong>Open Library, Google Books, el índice local y la sustitución en libros1..N.json</strong>; para activar también <strong>OPAC UniOvi y BNE</strong>, haz doble clic en <span class="mono">3_abrir_buscador.bat</span>.';
-          document.querySelectorAll('.source-check[data-needs-proxy="1"]').forEach((lbl) => {
-            lbl.classList.add('disabled');
-            const inp = lbl.querySelector('input');
-            inp.checked = false;
-            inp.disabled = true;
-          });
+          notice.innerHTML = '<strong>Aviso CORS:</strong> puedes marcar libremente <strong>OPAC UniOvi, BNE, BnF, DNB y LoC</strong>, pero si el navegador bloquea esas consultas directas por CORS, haz doble clic en <span class="mono">3_abrir_buscador.bat</span> (puerto 8010) y pulsa <button id="btnRetryProxy" class="btn btn-outline btn-sm" type="button" style="margin-left:6px; vertical-align:middle;">Reintentar conexión con proxy</button>';
+          const retryBtn = $('btnRetryProxy');
+          if (retryBtn) retryBtn.addEventListener('click', detectEnvironment);
         }
       }
 
@@ -882,9 +896,10 @@
           else if (Math.abs(parseInt(a1, 10) - parseInt(a2, 10)) <= 2) score += 0.02;
           else if (modo === 'externo') score -= 0.04;
         }
-        const umbral = modo === 'opac_signatura' ? 0.72 : (modo === 'opac_texto' ? 0.78 : 0.80);
-        if (score < umbral) return null;
-        return [limpio, Math.min(0.99, Number(score.toFixed(3)))];
+        const umbral = typeof state.minConfianza === 'number' ? state.minConfianza : 0.95;
+        const finalScore = Math.min(1.0, Number(score.toFixed(3)));
+        if (finalScore < umbral) return null;
+        return [limpio, finalScore];
       }
       function elegirMejorCandidato(cands, tituloOrig, autorOrig, fechaOrig, modo, quitarBarra) {
         let mejor = null;
@@ -1071,7 +1086,7 @@
         await getLimiter(host, pausaOpacMs).wait();
         const directCors = host === 'openlibrary.org' || host === 'www.googleapis.com';
         const target = (state.proxyAvailable && !directCors)
-          ? `/proxy?url=${encodeURIComponent(url)}`
+          ? `${state.proxyBase || ''}/proxy?url=${encodeURIComponent(url)}`
           : url;
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 18000);
@@ -1274,18 +1289,24 @@
           return;
         }
 
+        const minConfPct = Math.max(50, Math.min(100, parseFloat($('optMinConf').value) || 95));
+        state.minConfianza = minConfPct / 100;
         const limite = parseInt($('optLimit').value, 10) || 0;
         const concurrencia = Math.max(1, Math.min(12, parseInt($('optConcurrency').value, 10) || 4));
         const pausaOpac = Math.max(50, parseInt($('optPausaOpac').value, 10) || 250);
         const quitarBarra = $('optStripSlash').value === '1';
 
-        const useOpac = $('srcOpac').checked && state.proxyAvailable;
+        if (!state.proxyAvailable) {
+          await detectEnvironment();
+        }
+
+        const useOpac = $('srcOpac').checked;
         const useLocal = $('srcLocal').checked && state.librosFiles.length > 0;
         const fuentesExt = [];
-        if ($('srcBne').checked && state.proxyAvailable) fuentesExt.push('bne');
-        if ($('srcBnf').checked && state.proxyAvailable) fuentesExt.push('bnf');
-        if ($('srcDnb').checked && state.proxyAvailable) fuentesExt.push('dnb');
-        if ($('srcLoc').checked && state.proxyAvailable) fuentesExt.push('loc');
+        if ($('srcBne').checked) fuentesExt.push('bne');
+        if ($('srcBnf').checked) fuentesExt.push('bnf');
+        if ($('srcDnb').checked) fuentesExt.push('dnb');
+        if ($('srcLoc').checked) fuentesExt.push('loc');
         if ($('srcOl').checked) fuentesExt.push('openlibrary');
         if ($('srcGbooks').checked) fuentesExt.push('googlebooks');
 
