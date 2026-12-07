@@ -10,11 +10,11 @@
 (function (global) {
     'use strict';
 
-    const STORAGE_KEY = 'buo_caratulas_cache_v1';
+    const STORAGE_KEY = 'buo_caratulas_cache_v2';
     const TTL_OK_MS = 30 * 24 * 60 * 60 * 1000;       // 30 días para portadas encontradas
     const TTL_MISS_MS = 7 * 24 * 60 * 60 * 1000;      // 7 días para no encontradas
     const MAX_CACHE_ITEMS = 2500;
-    const MIN_CONF = 0.89;
+    const MIN_CONF = 0.95;
     const MAX_CONCURRENCY = 3;
 
     const OPENLIBRARY_URL = 'https://openlibrary.org/search.json';
@@ -176,13 +176,14 @@
         if (!catC || !candC) return null;
 
         let score = 0;
+        const esTruncado = String(libro.titulo || '').trim().length >= 55;
         const prefLen = Math.min(catC.length, 40);
         if (candC === catC || candMainC === catMainC) {
             score = 0.96;
         } else if (catC.length >= 14 && (candC.startsWith(catC) || catC.startsWith(candC))) {
             score = 0.93;
-        } else if (prefLen >= 18 && (candC.startsWith(catC.slice(0, prefLen)) || catC.startsWith(candC.slice(0, Math.min(candC.length, prefLen))))) {
-            score = 0.89;
+        } else if (esTruncado && prefLen >= 22 && candC.startsWith(catC.slice(0, prefLen))) {
+            score = 0.90;
         } else {
             const tCat = tokensSignificativos(titCatMain);
             const tCand = tokensSignificativos(titCandMain);
@@ -201,7 +202,7 @@
             }
             const recall = hitsCat / tCat.length;
             const precision = hitsCand / tCand.length;
-            if (recall < 0.72 || precision < 0.55) return null;
+            if (recall < 0.82 || precision < 0.75) return null;
             const f1 = (2 * recall * precision) / (recall + precision);
             score = 0.56 + f1 * 0.36;
         }

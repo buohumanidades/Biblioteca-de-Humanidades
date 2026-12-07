@@ -367,7 +367,7 @@
         </div>
         <div class="field-group">
           <label for="optMinConf">Coincidencia mínima (%)</label>
-          <input id="optMinConf" type="number" min="70" max="100" step="1" value="90" />
+          <input id="optMinConf" type="number" min="70" max="100" step="1" value="95" />
         </div>
         <div class="field-group">
           <label for="optAutosaveEvery">Autoguardado cada (obras)</label>
@@ -556,7 +556,7 @@
         running: false,
         paused: false,
         stopRequested: false,
-        minConfianza: 0.90,
+        minConfianza: 0.95,
         verifyImg: true,
         // Mapa principal persistido en caratulas.json: clave -> url
         porObra: new Map(),
@@ -785,13 +785,14 @@
         if (!catC || !candC) return null;
 
         let score = 0;
+        const esTruncado = String(obra.titulo || '').trim().length >= 55;
         const prefLen = Math.min(catC.length, 40);
         if (candC === catC || candMainC === catMainC) {
           score = 0.96;
         } else if (catC.length >= 14 && (candC.startsWith(catC) || catC.startsWith(candC))) {
           score = 0.93;
-        } else if (prefLen >= 18 && (candC.startsWith(catC.slice(0, prefLen)) || catC.startsWith(candC.slice(0, Math.min(candC.length, prefLen))))) {
-          score = 0.89;
+        } else if (esTruncado && prefLen >= 22 && candC.startsWith(catC.slice(0, prefLen))) {
+          score = 0.90;
         } else {
           const tCat = tokensSignificativos(titCatMain);
           const tCand = tokensSignificativos(titCandMain);
@@ -810,7 +811,7 @@
           }
           const recall = hitsCat / tCat.length;
           const precision = hitsCand / tCand.length;
-          if (recall < 0.72 || precision < 0.55) return null;
+          if (recall < 0.82 || precision < 0.75) return null;
           const f1 = (2 * recall * precision) / (recall + precision);
           score = 0.56 + f1 * 0.36;
         }
@@ -1541,7 +1542,7 @@
           return;
         }
 
-        state.minConfianza = Math.max(0.70, Math.min(1.0, (parseFloat($('optMinConf').value) || 90) / 100));
+        state.minConfianza = Math.max(0.70, Math.min(1.0, (parseFloat($('optMinConf').value) || 95) / 100));
         state.verifyImg = $('optVerifyImg').checked;
         const scope = $('optScope').value;
         const minYear = parseInt($('optMinYear').value, 10) || 0;
