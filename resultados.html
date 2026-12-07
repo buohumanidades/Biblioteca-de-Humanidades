@@ -302,14 +302,16 @@
         </div>
     </footer>
 
-    <script src="js/utils.js?v=20261204b"></script>
-    <script src="js/signaturas.js?v=20261204b"></script>
-    <script src="js/buscador.js?v=20261204b"></script>
-    <script src="js/horarios.js?v=20261204b"></script>
+    <script src="js/utils.js?v=20261207"></script>
+    <script src="js/signaturas.js?v=20261207"></script>
+    <script src="js/buscador.js?v=20261207"></script>
+    <script src="js/caratulas.js?v=20261207"></script>
+    <script src="js/horarios.js?v=20261207"></script>
     <script>
         const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxL7egiu3-kyNvDc9KS6AWHcn1iEs3DD8_ty6DkeCHHeUdMghmnjyFSBMFqfwUWi9FN/exec";
         const { escapeHTML, limpiarTexto, construirUrlOpac, copiarTexto } = window.BUOUtils;
         const buscadorApi = window.BUOBuscador || {};
+        const caratulasApi = window.BUOCaratulas || {};
         const cargarCatalogoLibros = buscadorApi.cargarCatalogoLibros;
         const ejecutarAlgoritmoBusqueda = buscadorApi.ejecutarAlgoritmoBusqueda;
         const calcularCoincidenciaLibro = typeof buscadorApi.calcularCoincidenciaLibro === 'function'
@@ -324,6 +326,15 @@
         const resolverCaratulaLibro = typeof buscadorApi.resolverCaratulaLibro === 'function'
             ? buscadorApi.resolverCaratulaLibro
             : (_mapa, libro) => (libro && (libro.caratula || libro.portada)) || '';
+        const consultarCacheCaratula = typeof caratulasApi.consultarCacheInstantanea === 'function'
+            ? caratulasApi.consultarCacheInstantanea
+            : () => '';
+        const programarBusquedaCaratula = typeof caratulasApi.programarBusquedaTarjeta === 'function'
+            ? caratulasApi.programarBusquedaTarjeta
+            : () => {};
+        const cancelarPendientesCaratulas = typeof caratulasApi.cancelarPendientes === 'function'
+            ? caratulasApi.cancelarPendientes
+            : () => {};
         const {
             extraerSignaturaBase,
             normalizarSigBusqueda,
@@ -487,7 +498,7 @@
                 const matchAnio = String(libro.fecha || '').match(/\d{4}/);
                 const anioNum = matchAnio ? parseInt(matchAnio[0], 10) : 0;
 
-                const caratula = resolverCaratulaLibro(mapaCaratulasGlobal, libro);
+                const caratula = resolverCaratulaLibro(mapaCaratulasGlobal, libro) || consultarCacheCaratula(libro);
 
                 return {
                     ...libro,
@@ -535,6 +546,7 @@
         }
 
         function reordenarYRenderizar() {
+            cancelarPendientesCaratulas();
             const criterioOrden = document.getElementById('select-orden').value;
             let filtrados = resultadosEnriquecidos;
 
@@ -644,13 +656,13 @@
                             </button>` : ''}
                         </div>
 
-                        ${libro.caratula ? `
-                        <div class="flex items-start gap-3.5 mb-4">
+                        <div class="card-book-body flex items-start gap-3.5 mb-4">
+                            ${libro.caratula ? `
                             <div class="cover-wrap w-20 sm:w-24 flex-shrink-0 border border-stone-300 bg-stone-200/70 shadow-sm overflow-hidden">
                                 <img src="${escapeHTML(libro.caratula)}" alt="Portada de ${escapeHTML(titulo)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"
                                     class="w-full aspect-[2/3] object-cover block"
                                     onerror="this.closest('.cover-wrap')?.remove()">
-                            </div>
+                            </div>` : ''}
                             <div class="min-w-0 flex-1">
                                 <h3 class="editorial-title text-2xl font-normal text-stone-900 mb-2 leading-snug break-words">${escapeHTML(titulo)}</h3>
                                 <p class="text-sm font-sans text-stone-600 flex items-start gap-2 break-words">
@@ -658,12 +670,7 @@
                                     <span>${escapeHTML(autor)}</span>
                                 </p>
                             </div>
-                        </div>` : `
-                        <h3 class="editorial-title text-2xl font-normal text-stone-900 mb-2 leading-snug break-words">${escapeHTML(titulo)}</h3>
-                        <p class="text-sm font-sans text-stone-600 mb-4 flex items-start gap-2 break-words">
-                            <svg aria-hidden="true" class="w-3.5 h-3.5 text-stone-400 mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <span>${escapeHTML(autor)}</span>
-                        </p>`}
+                        </div>
                     </div>
 
                     <div class="space-y-3 mt-auto">
@@ -681,6 +688,27 @@
                         </div>
                     </div>
                 `;
+
+                if (!libro.caratula) {
+                    programarBusquedaCaratula(card, libro, (urlEncontrada) => {
+                        if (!urlEncontrada || !card.isConnected) return;
+                        libro.caratula = urlEncontrada;
+                        const cuerpo = card.querySelector('.card-book-body');
+                        if (!cuerpo || cuerpo.querySelector('.cover-wrap')) return;
+                        const wrap = document.createElement('div');
+                        wrap.className = 'cover-wrap w-20 sm:w-24 flex-shrink-0 border border-stone-300 bg-stone-200/70 shadow-sm overflow-hidden transition-opacity duration-300';
+                        const img = document.createElement('img');
+                        img.src = urlEncontrada;
+                        img.alt = `Portada de ${titulo}`;
+                        img.loading = 'lazy';
+                        img.decoding = 'async';
+                        img.referrerPolicy = 'no-referrer';
+                        img.className = 'w-full aspect-[2/3] object-cover block';
+                        img.onerror = () => wrap.remove();
+                        wrap.appendChild(img);
+                        cuerpo.prepend(wrap);
+                    });
+                }
 
                 const btnUbicacion = card.querySelector('.btn-abrir-ubicacion');
                 if (btnUbicacion) {
