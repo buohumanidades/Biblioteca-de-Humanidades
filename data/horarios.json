@@ -11,16 +11,7 @@
     "sabado": [],
     "domingo": []
   },
-  "periodosEspeciales": [
-    {
-      "nombre": "Horario reducido de Navidad",
-      "desde": "2026-12-23",
-      "hasta": "2026-12-23",
-      "cerrado": false,
-      "lunesAViernes": [["08:30", "14:30"]],
-      "sabado": [],
-      "domingo": []
-    },
+  "periodosEspeciales": [   
     {
       "nombre": "Cierre de Navidad",
       "desde": "2026-12-28",
