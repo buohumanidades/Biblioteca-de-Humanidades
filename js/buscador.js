@@ -86,6 +86,9 @@
             ejemplares = Math.max(1, parseInt(item.ejemplares || item.Ejemplares, 10) || 1);
             caratula = sanitizarUrlCaratula(item.caratula || item.Caratula || item.portada || item.Portada || '');
         }
+        const _aNorm = limpiarTexto(autor);
+        const _tNorm = limpiarTexto(titulo);
+        const _sNorm = limpiarTexto(signatura);
         return {
             autor,
             titulo,
@@ -93,9 +96,11 @@
             signatura,
             ejemplares,
             caratula,
-            _aNorm: limpiarTexto(autor),
-            _tNorm: limpiarTexto(titulo),
-            _sNorm: limpiarTexto(signatura)
+            _aNorm,
+            _tNorm,
+            _sNorm,
+            _aPad: _aNorm ? ` ${_aNorm} ` : ' ',
+            _tPad: _tNorm ? ` ${_tNorm} ` : ' '
         };
     }
 
@@ -251,6 +256,48 @@
         return (' ' + textoNorm + ' ').includes(' ' + fraseNorm + ' ');
     }
 
+    function contienePalabraExacta(pad, kw) {
+        return Boolean(pad && kw) && pad.includes(` ${kw} `);
+    }
+
+    function contieneInicioPalabra(pad, kw) {
+        return Boolean(pad && kw) && pad.includes(` ${kw}`);
+    }
+
+    function coincideApellidoAutor(autorOrig, aNorm, terms) {
+        if (!aNorm || !terms || terms.length === 0) return false;
+        const apellido = extraerApellidoClave(autorOrig);
+        return terms.some(kw =>
+            (apellido && apellido === kw) ||
+            aNorm === kw ||
+            aNorm.startsWith(`${kw} `)
+        );
+    }
+
+    function evaluarCruceAutorTitulo(aPad, tPad, terms, permitirPrefijoAutor = false) {
+        if (!terms || terms.length < 2) return null;
+        let enAutor = 0;
+        let enTitulo = 0;
+        let soloAutor = 0;
+        let soloTitulo = 0;
+        for (let i = 0; i < terms.length; i++) {
+            const kw = terms[i];
+            const a = permitirPrefijoAutor
+                ? contieneInicioPalabra(aPad, kw)
+                : contienePalabraExacta(aPad, kw);
+            const t = contieneInicioPalabra(tPad, kw);
+            if (!a && !t) return null;
+            if (a) enAutor++;
+            if (t) enTitulo++;
+            if (a && !t) soloAutor++;
+            if (t && !a) soloTitulo++;
+        }
+        if (enAutor > 0 && enTitulo > 0 && (soloAutor > 0 || soloTitulo > 0)) {
+            return { enAutor, enTitulo, soloAutor, soloTitulo };
+        }
+        return null;
+    }
+
     function extraerTituloSinBarraNorm(titulo, limpiarTexto) {
         let t = String(titulo || '').trim();
         if (t.includes('/')) {
@@ -286,6 +333,8 @@
         const tNorm = libro._tNorm || limpiarTexto(libro.titulo);
         const sNorm = libro._sNorm || limpiarTexto(libro.signatura);
         const aNorm = libro._aNorm || limpiarTexto(libro.autor);
+        const aPad = libro._aPad || (aNorm ? ` ${aNorm} ` : ' ');
+        const tPad = libro._tPad || (tNorm ? ` ${tNorm} ` : ' ');
         const tSinBarra = extraerTituloSinBarraNorm(libro.titulo, limpiarTexto) || tNorm;
         const tMain = extraerTituloPrincipalNorm(libro.titulo, limpiarTexto) || tSinBarra;
 
@@ -307,29 +356,70 @@
         const tCompactLen = Math.max(1, tSinBarra.replace(/\s+/g, '').length);
         const ratioFrase = Math.min(99, Math.max(1, Math.round((qCompactLen / tCompactLen) * 100)));
 
-        // 2. Título principal exacto (antes de ':')
+        const kws = Array.isArray(keywords) && keywords.length > 0
+            ? keywords
+            : queryNorm.split(/\s+/).filter(Boolean);
+
+        // 2. Coincidencia cruzada Autor + Título (p. ej. "fenomenología de Hegel")
+        const cruceExacto = evaluarCruceAutorTitulo(aPad, tPad, kws, false);
+        const cruceParcial = !cruceExacto ? evaluarCruceAutorTitulo(aPad, tPad, kws, true) : null;
+        if (cruceExacto || cruceParcial) {
+            const titKws = kws.filter(kw => !(cruceExacto ? contienePalabraExacta(aPad, kw) : contieneInicioPalabra(aPad, kw)));
+            const kwsEnTitulo = titKws.length > 0 ? titKws : kws.filter(kw => contieneInicioPalabra(tPad, kw));
+            const titChars = kwsEnTitulo.reduce((sum, kw) => sum + kw.length, 0);
+            const titRatio = Math.min(1, titChars / tCompactLen);
+            const empiezaTit = kwsEnTitulo.some(kw => tSinBarra.startsWith(kw));
+            const esApellidoAutor = coincideApellidoAutor(libro.autor, aNorm, kws);
+            if (esApellidoAutor) {
+                const base = cruceExacto ? 72 : 66;
+                const pct = Math.min(97, Math.round(base + titRatio * 21 + (empiezaTit ? 4 : 0)));
+                return { esCoincidenciaExacta: false, porcentajeCoincidencia: pct, tierCoincidencia: empiezaTit ? 4 : 3 };
+            }
+            // Autor institucional o secundario sin coincidencia de apellido principal:
+            // si el título contiene la frase exacta, dejar que puntúe por frase en título.
+            if (!contieneFraseConLimites(tSinBarra, queryNorm)) {
+                const pctInst = Math.min(58, Math.max(20, Math.round(22 + titRatio * 34)));
+                return { esCoincidenciaExacta: false, porcentajeCoincidencia: pctInst, tierCoincidencia: 1 };
+            }
+        }
+
+        // 3. Título principal exacto (antes de ':')
         if (tMain === queryNorm) {
             return { esCoincidenciaExacta: false, porcentajeCoincidencia: Math.max(ratioFrase, 65), tierCoincidencia: 4 };
         }
 
-        // 3. El título empieza por la frase/palabra exacta con límite de palabra
+        // 4. El título empieza por la frase/palabra exacta con límite de palabra
         if (tSinBarra.startsWith(queryNorm + ' ')) {
             return { esCoincidenciaExacta: false, porcentajeCoincidencia: Math.min(98, ratioFrase), tierCoincidencia: 3 };
         }
 
-        // 4. El título contiene la frase/palabra exacta con límites de palabra
+        // 5. Coincidencia exacta de todas las palabras en Autor (p. ej. "Hegel", "Federico García Lorca")
+        if (aNorm && kws.length > 0 && kws.every(kw => contienePalabraExacta(aPad, kw))) {
+            const esApellidoAutor = coincideApellidoAutor(libro.autor, aNorm, kws);
+            if (esApellidoAutor) {
+                return { esCoincidenciaExacta: false, porcentajeCoincidencia: 85, tierCoincidencia: 3 };
+            }
+            if (!contieneFraseConLimites(tSinBarra, queryNorm)) {
+                return { esCoincidenciaExacta: false, porcentajeCoincidencia: 55, tierCoincidencia: 1 };
+            }
+        }
+
+        // 6. El título contiene la frase/palabra exacta con límites de palabra
         if (contieneFraseConLimites(tSinBarra, queryNorm)) {
             return { esCoincidenciaExacta: false, porcentajeCoincidencia: Math.min(95, ratioFrase), tierCoincidencia: 2 };
         }
 
-        // 5. Todas las palabras clave aparecen en el título
-        const kws = Array.isArray(keywords) && keywords.length > 0
-            ? keywords
-            : queryNorm.split(/\s+/).filter(Boolean);
+        // 7. Todas las palabras clave aparecen en el título
         if (kws.length > 0 && kws.every(kw => contieneFraseConLimites(tSinBarra, kw))) {
             const kwChars = kws.reduce((sum, kw) => sum + kw.length, 0);
             const pctKw = Math.min(92, Math.max(1, Math.round((kwChars / tCompactLen) * 100)));
             return { esCoincidenciaExacta: false, porcentajeCoincidencia: pctKw, tierCoincidencia: 2 };
+        }
+
+        if (kws.length > 0 && kws.every(kw => contieneInicioPalabra(tPad, kw))) {
+            const kwChars = kws.reduce((sum, kw) => sum + kw.length, 0);
+            const pctPref = Math.min(82, Math.max(1, Math.round((kwChars / tCompactLen) * 100)));
+            return { esCoincidenciaExacta: false, porcentajeCoincidencia: pctPref, tierCoincidencia: 1 };
         }
 
         if (kws.length > 0 && kws.every(kw => tSinBarra.includes(kw))) {
@@ -338,7 +428,7 @@
             return { esCoincidenciaExacta: false, porcentajeCoincidencia: pctSub, tierCoincidencia: 1 };
         }
 
-        // 6. Subcadena directa en título o coincidencia por Autor (+ palabras en título)
+        // 8. Subcadena directa en título o coincidencia parcial por Autor
         if (tSinBarra.includes(queryNorm)) {
             return { esCoincidenciaExacta: false, porcentajeCoincidencia: Math.min(60, ratioFrase), tierCoincidencia: 1 };
         }
@@ -380,7 +470,9 @@
         const librosNormalizados = esPreNormalizado
             ? libros
             : libros.map(item =>
-                item && typeof item._tNorm === 'string' ? item : normalizarRegistroLibro(item)
+                item && typeof item._tNorm === 'string' && typeof item._tPad === 'string'
+                    ? item
+                    : normalizarRegistroLibro(item)
             ).filter(item => !item.signatura.toUpperCase().startsWith('EXP'));
 
         const queryNorm = limpiarTexto(textoLimpioBusqueda);
@@ -389,6 +481,7 @@
         }
         const palabrasQuery = queryNorm.split(/\s+/).filter(p => p.length > 0);
         const keywords = palabrasQuery.filter(p => !STOP_WORDS.has(p));
+        const terms = keywords.length > 0 ? keywords : palabrasQuery;
 
         let resultados = [];
 
@@ -403,7 +496,7 @@
             if (resultadosSignatura.length > 0) {
                 const agrupadosSig = agruparConEjemplares(resultadosSignatura).map(item => ({
                     ...item,
-                    ...calcularCoincidenciaLibro(item, queryNorm, keywords, 'signatura')
+                    ...calcularCoincidenciaLibro(item, queryNorm, terms, 'signatura')
                 }));
                 agrupadosSig.sort(compararPorRelevancia);
                 return {
@@ -415,57 +508,73 @@
             }
         }
 
-        // NIVEL 1: Coincidencia de frase/palabra completa con límites de palabra en Título
-        resultados = librosNormalizados.filter(libro => contieneFraseConLimites(libro._tNorm, queryNorm));
+        // PASADA PRINCIPAL PRECISA (sin inflar resultados):
+        // Combina coincidencias cruzadas Autor+Título (p. ej. "fenomenología de Hegel"),
+        // frase exacta en Título y coincidencia exacta de todas las palabras en Autor.
+        const autorTitulo = [];
+        const fraseTitulo = [];
+        const todoAutor = [];
+        const multiTerm = terms.length >= 2;
+        const phraseNeedle = ` ${queryNorm} `;
 
-        // NIVEL 2: Todas las palabras clave como palabras completas en Título (cualquier orden)
-        if (resultados.length === 0 && keywords.length > 0) {
-            resultados = librosNormalizados.filter(libro => keywords.every(kw => contieneFraseConLimites(libro._tNorm, kw)));
-        }
+        for (const libro of librosNormalizados) {
+            const aPad = libro._aPad || (libro._aNorm ? ` ${libro._aNorm} ` : ' ');
+            const tPad = libro._tPad || (libro._tNorm ? ` ${libro._tNorm} ` : ' ');
 
-        // NIVEL 3: Primera palabra en Autor y siguientes en Título (con límites de palabra)
-        if (resultados.length === 0 && keywords.length > 0) {
-            const primeraPalabra = keywords[0];
-            const resultadosAutor = librosNormalizados.filter(libro => contieneFraseConLimites(libro._aNorm, primeraPalabra));
-            if (resultadosAutor.length > 0 && keywords.length > 1) {
-                const palabrasTitulo = keywords.slice(1, 3);
-                resultados = resultadosAutor.filter(libro => palabrasTitulo.every(kw => contieneFraseConLimites(libro._tNorm, kw)));
-            } else {
-                resultados = resultadosAutor;
+            if (multiTerm && evaluarCruceAutorTitulo(aPad, tPad, terms, false)) {
+                autorTitulo.push(libro);
+                continue;
+            }
+            if (tPad.includes(phraseNeedle)) {
+                fraseTitulo.push(libro);
+                continue;
+            }
+            if (terms.length > 0 && terms.every(kw => contienePalabraExacta(aPad, kw))) {
+                todoAutor.push(libro);
             }
         }
 
-        // NIVEL 4: Última palabra en Autor y dos primeras en Título
-        if (resultados.length === 0 && keywords.length > 1) {
-            const ultimaPalabra = keywords[keywords.length - 1];
-            const dosPrimerasPalabras = keywords.slice(0, 2);
-            const resultadosAutor = librosNormalizados.filter(libro => contieneFraseConLimites(libro._aNorm, ultimaPalabra));
-            if (resultadosAutor.length > 0) {
-                resultados = resultadosAutor.filter(libro => dosPrimerasPalabras.every(kw => contieneFraseConLimites(libro._tNorm, kw)));
-            }
+        resultados = autorTitulo.concat(fraseTitulo, todoAutor);
+
+        // RESPALDOS PROGRESIVOS (solo si la pasada principal no encontró resultados):
+        // R1: Todas las palabras clave como palabras completas en Título (cualquier orden)
+        if (resultados.length === 0 && terms.length > 0) {
+            resultados = librosNormalizados.filter(libro => {
+                const tPad = libro._tPad || (libro._tNorm ? ` ${libro._tNorm} ` : ' ');
+                return terms.every(kw => contienePalabraExacta(tPad, kw));
+            });
         }
 
-        // NIVEL 5 (respaldo flexible por subcadena si no hubo coincidencias por palabra completa)
+        // R2: Todas las palabras clave al inicio de palabra en Título (plurales/flexiones)
+        if (resultados.length === 0 && terms.length > 0) {
+            resultados = librosNormalizados.filter(libro => {
+                const tPad = libro._tPad || (libro._tNorm ? ` ${libro._tNorm} ` : ' ');
+                return terms.every(kw => contieneInicioPalabra(tPad, kw));
+            });
+        }
+
+        // R3: Cruce Autor (inicio de palabra) + Título (inicio de palabra), p. ej. apellidos parciales
+        if (resultados.length === 0 && multiTerm) {
+            resultados = librosNormalizados.filter(libro => {
+                const aPad = libro._aPad || (libro._aNorm ? ` ${libro._aNorm} ` : ' ');
+                const tPad = libro._tPad || (libro._tNorm ? ` ${libro._tNorm} ` : ' ');
+                return Boolean(evaluarCruceAutorTitulo(aPad, tPad, terms, true));
+            });
+        }
+
+        // R4: Respaldo flexible por subcadena estricta (AND) en Título o Autor
         if (resultados.length === 0) {
             resultados = librosNormalizados.filter(libro => libro._tNorm.includes(queryNorm));
         }
-        if (resultados.length === 0 && keywords.length > 0) {
-            resultados = librosNormalizados.filter(libro => keywords.every(kw => libro._tNorm.includes(kw)));
-        }
-        if (resultados.length === 0 && keywords.length > 0) {
-            const primeraPalabra = keywords[0];
-            const resultadosAutor = librosNormalizados.filter(libro => libro._aNorm.includes(primeraPalabra));
-            if (resultadosAutor.length > 0 && keywords.length > 1) {
-                const palabrasTitulo = keywords.slice(1, 3);
-                resultados = resultadosAutor.filter(libro => palabrasTitulo.every(kw => libro._tNorm.includes(kw)));
-            } else {
-                resultados = resultadosAutor;
-            }
+        if (resultados.length === 0 && terms.length > 0) {
+            resultados = librosNormalizados.filter(libro =>
+                terms.every(kw => libro._tNorm.includes(kw) || libro._aNorm.includes(kw))
+            );
         }
 
         const resultadosUnicos = agruparConEjemplares(resultados).map(item => ({
             ...item,
-            ...calcularCoincidenciaLibro(item, queryNorm, keywords, 'titulo_autor')
+            ...calcularCoincidenciaLibro(item, queryNorm, terms, 'titulo_autor')
         }));
         resultadosUnicos.sort(compararPorRelevancia);
 
