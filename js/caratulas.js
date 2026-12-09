@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const STORAGE_KEY = 'buo_caratulas_cache_v2';
+    const STORAGE_KEY = 'buo_caratulas_cache_v3';
     const TTL_OK_MS = 30 * 24 * 60 * 60 * 1000;       // 30 días para portadas encontradas
     const TTL_MISS_MS = 7 * 24 * 60 * 60 * 1000;      // 7 días para no encontradas
     const MAX_CACHE_ITEMS = 2500;
@@ -217,11 +217,14 @@
 
         const a1 = extraerAnio(libro.fecha);
         const a2 = extraerAnio(cand.anio);
-        if (a1 && a2) {
-            const diff = Math.abs(parseInt(a1, 10) - parseInt(a2, 10));
-            if (diff === 0) score += 0.05;
-            else if (diff <= 3) score += 0.02;
-            else if (diff > 30 && score < 0.94) score -= 0.03;
+        let yearDiff = 99;
+        if (a1) {
+            if (!a2) return null;
+            yearDiff = Math.abs(parseInt(a1, 10) - parseInt(a2, 10));
+            if (yearDiff > 1) return null;
+            score += yearDiff === 0 ? 0.05 : 0.02;
+        } else if (a2) {
+            yearDiff = 0;
         }
 
         const finalScore = Math.min(1.0, Number(score.toFixed(3)));
@@ -229,6 +232,7 @@
 
         return {
             score: finalScore,
+            yearDiff,
             coverUrl: normalizarUrlImagen(cand.coverUrl || ''),
             isbns: (cand.isbns || []).map(limpiarIsbn).filter(Boolean)
         };
@@ -320,8 +324,22 @@
     function leerDeCache(libro) {
         const cache = cargarCacheLocal();
         const { conAnio, sinAnio } = obtenerClaves(libro);
-        if (conAnio && cache.has(conAnio)) {
-            return { hit: true, url: cache.get(conAnio).u || '' };
+        const anio = extraerAnio(libro && libro.fecha);
+        if (anio) {
+            if (conAnio && cache.has(conAnio)) {
+                return { hit: true, url: cache.get(conAnio).u || '' };
+            }
+            const base = conAnio ? conAnio.slice(0, conAnio.lastIndexOf('|') + 1) : '';
+            const anioNum = parseInt(anio, 10);
+            if (base && Number.isFinite(anioNum)) {
+                for (const delta of [-1, 1]) {
+                    const kAlt = `${base}${anioNum + delta}`;
+                    if (cache.has(kAlt) && cache.get(kAlt).u) {
+                        return { hit: true, url: cache.get(kAlt).u };
+                    }
+                }
+            }
+            return { hit: false, url: '' };
         }
         if (sinAnio && cache.has(sinAnio)) {
             const val = cache.get(sinAnio);
@@ -333,11 +351,12 @@
     function guardarEnCache(libro, url) {
         const cache = cargarCacheLocal();
         const { conAnio, sinAnio } = obtenerClaves(libro);
+        const anio = extraerAnio(libro && libro.fecha);
         const now = Date.now();
         const limpia = normalizarUrlImagen(url);
         if (conAnio) cache.set(conAnio, { u: limpia, t: now });
-        // Solo guardamos bajo clave sin año cuando SÍ hay carátula verificada
-        if (limpia && sinAnio) cache.set(sinAnio, { u: limpia, t: now });
+        // Solo guardamos bajo clave sin año cuando el libro no tiene fecha en el catálogo
+        if (!anio && limpia && sinAnio) cache.set(sinAnio, { u: limpia, t: now });
         programarGuardadoCache();
     }
 
@@ -388,8 +407,8 @@
         const ap = extraerApellidoClave(libro.autor);
         const p = new URLSearchParams({
             title: consulta,
-            limit: '6',
-            fields: 'title,subtitle,author_name,first_publish_year,cover_i,isbn'
+            limit: '8',
+            fields: 'title,subtitle,author_name,first_publish_year,cover_i,isbn,editions,editions.title,editions.publish_year,editions.cover_i,editions.isbn'
         });
         if (ap) p.set('author', ap);
         const data = await fetchJsonSeguro(`${OPENLIBRARY_URL}?${p.toString()}`);
@@ -397,10 +416,26 @@
 
         const validados = [];
         for (const d of data.docs) {
-            const tit = d.subtitle ? `${d.title || ''} : ${d.subtitle}` : (d.title || '');
+            const titObra = d.subtitle ? `${d.title || ''} : ${d.subtitle}` : (d.title || '');
+            const eds = d.editions && Array.isArray(d.editions.docs) ? d.editions.docs : [];
+            for (const ed of eds) {
+                const edYears = Array.isArray(ed.publish_year) ? ed.publish_year : (ed.publish_year ? [ed.publish_year] : []);
+                for (const yr of edYears) {
+                    const coverUrlEd = ed.cover_i ? `https://covers.openlibrary.org/b/id/${ed.cover_i}-M.jpg?default=false` : '';
+                    const evEd = evaluarCandidato({
+                        titulo: ed.title || titObra,
+                        autores: d.author_name || [],
+                        anio: String(yr || ''),
+                        coverUrl: coverUrlEd,
+                        isbns: Array.isArray(ed.isbn) ? ed.isbn.slice(0, 5) : []
+                    }, libro);
+                    if (evEd) validados.push(evEd);
+                }
+            }
+
             const coverUrl = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : '';
             const ev = evaluarCandidato({
-                titulo: tit,
+                titulo: titObra,
                 autores: d.author_name || [],
                 anio: String(d.first_publish_year || ''),
                 coverUrl,
@@ -408,7 +443,11 @@
             }, libro);
             if (ev) validados.push(ev);
         }
-        validados.sort((a, b) => (Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))) || (b.score - a.score));
+        validados.sort((a, b) =>
+            (Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))) ||
+            ((a.yearDiff ?? 99) - (b.yearDiff ?? 99)) ||
+            (b.score - a.score)
+        );
 
         const isbns = [];
         for (const v of validados) {
@@ -426,7 +465,7 @@
         const q = `intitle:"${cleanQ}"` + (ap ? ` inauthor:${ap}` : '');
         const p = new URLSearchParams({
             q,
-            maxResults: '6',
+            maxResults: '15',
             printType: 'books',
             fields: 'items(volumeInfo(title,subtitle,authors,publishedDate,imageLinks,industryIdentifiers))'
         });
@@ -451,7 +490,11 @@
             }, libro);
             if (ev) validados.push(ev);
         }
-        validados.sort((a, b) => (Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))) || (b.score - a.score));
+        validados.sort((a, b) =>
+            (Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))) ||
+            ((a.yearDiff ?? 99) - (b.yearDiff ?? 99)) ||
+            (b.score - a.score)
+        );
 
         const isbns = [];
         for (const v of validados) {
@@ -468,13 +511,13 @@
         const p = new URLSearchParams({
             'query.title': consulta,
             filter: 'type:book,type:monograph,type:edited-book',
-            rows: '4',
+            rows: '8',
             select: 'title,author,issued,ISBN'
         });
         if (ap) p.set('query.author', ap);
         const data = await fetchJsonSeguro(`${CROSSREF_URL}?${p.toString()}`);
         const items = (data && data.message && data.message.items) || [];
-        const isbns = [];
+        const validados = [];
         for (const item of items) {
             const tit = Array.isArray(item.title) ? (item.title[0] || '') : '';
             const autores = (item.author || []).map((a) => [a.given, a.family].filter(Boolean).join(' '));
@@ -488,8 +531,11 @@
                 coverUrl: '',
                 isbns: Array.isArray(item.ISBN) ? item.ISBN : []
             }, libro);
-            if (ev && ev.isbns.length) isbns.push(...ev.isbns);
+            if (ev && ev.isbns.length) validados.push(ev);
         }
+        validados.sort((a, b) => ((a.yearDiff ?? 99) - (b.yearDiff ?? 99)) || (b.score - a.score));
+        const isbns = [];
+        for (const v of validados) isbns.push(...v.isbns);
         return { url: '', isbns };
     }
 

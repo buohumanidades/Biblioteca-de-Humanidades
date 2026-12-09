@@ -192,8 +192,23 @@
         if (directa) return directa;
         if (!mapaCaratulas || !mapaCaratulas.porObra) return '';
         const { conAnio, sinAnio } = generarClavesCaratula(libro.titulo, libro.autor, libro.fecha);
-        if (conAnio && mapaCaratulas.porObra.has(conAnio)) {
-            return mapaCaratulas.porObra.get(conAnio);
+        const anio = extraerAnioClave(libro.fecha);
+        if (anio) {
+            if (conAnio && mapaCaratulas.porObra.has(conAnio)) {
+                return mapaCaratulas.porObra.get(conAnio);
+            }
+            const anioNum = parseInt(anio, 10);
+            const t = normalizarTituloClave(libro.titulo);
+            const a = extraerApellidoClave(libro.autor);
+            if (t && Number.isFinite(anioNum)) {
+                for (const delta of [-1, 1]) {
+                    const kAlt = `${t}|${a}|${anioNum + delta}`;
+                    if (mapaCaratulas.porObra.has(kAlt)) {
+                        return mapaCaratulas.porObra.get(kAlt);
+                    }
+                }
+            }
+            return '';
         }
         if (sinAnio && mapaCaratulas.porObraSinAnio && mapaCaratulas.porObraSinAnio.has(sinAnio)) {
             return mapaCaratulas.porObraSinAnio.get(sinAnio);
