@@ -13,34 +13,88 @@
   },
   "periodosEspeciales": [
     {
-      "nombre": "Horario de verano",
+      "nombre": "Horario reducido de Navidad",
+      "desde": "2026-12-23",
+      "hasta": "2026-12-23",
+      "cerrado": false,
+      "lunesAViernes": [["08:30", "14:30"]],
+      "sabado": [],
+      "domingo": []
+    },
+    {
+      "nombre": "Cierre de Navidad",
+      "desde": "2026-12-28",
+      "hasta": "2026-12-30",
+      "cerrado": true
+    },
+    {
+      "nombre": "Cierre de Navidad",
+      "desde": "2027-01-04",
+      "hasta": "2027-01-05",
+      "cerrado": true
+    },
+    {
+      "nombre": "Cierre de Semana Santa",
+      "desde": "2027-03-22",
+      "hasta": "2027-03-24",
+      "cerrado": true
+    },
+    {
+      "nombre": "Horario de verano (junio–julio)",
       "desde": "2027-06-16",
-      "hasta": "2027-07-31",
+      "hasta": "2027-07-02",
       "cerrado": false,
       "lunesAViernes": [["08:30", "19:30"]],
       "sabado": [],
       "domingo": []
     },
     {
+      "nombre": "Horario de verano (julio)",
+      "desde": "2027-07-05",
+      "hasta": "2027-07-30",
+      "cerrado": false,
+      "lunesAViernes": [["09:00", "19:30"]],
+      "sabado": [],
+      "domingo": []
+    },
+    {
       "nombre": "Cierre de agosto",
-      "desde": "2027-08-01",
-      "hasta": "2027-08-15",
+      "desde": "2027-08-02",
+      "hasta": "2027-08-13",
       "cerrado": true
+    },
+    {
+      "nombre": "Horario de verano (2.ª quincena de agosto)",
+      "desde": "2027-08-16",
+      "hasta": "2027-08-31",
+      "cerrado": false,
+      "lunesAViernes": [["09:00", "14:00"]],
+      "sabado": [],
+      "domingo": []
+    },
+    {
+      "nombre": "Horario de verano (septiembre)",
+      "desde": "2027-09-01",
+      "hasta": "2027-09-13",
+      "cerrado": false,
+      "lunesAViernes": [["09:00", "19:30"]],
+      "sabado": [],
+      "domingo": []
+    },
+    {
+      "nombre": "Horario reducido · Semana de San Mateo (Oviedo)",
+      "desde": "2027-09-14",
+      "hasta": "2027-09-20",
+      "cerrado": false,
+      "lunesAViernes": [["09:30", "18:30"]],
+      "sabado": [],
+      "domingo": []
     },
     {
       "nombre": "Cierre de Navidad",
-      "desde": "2026-12-24",
-      "hasta": "2027-01-07",
+      "desde": "2027-12-27",
+      "hasta": "2027-12-30",
       "cerrado": true
-    },
-    {
-      "nombre": "Horario reducido de Navidad",
-      "desde": "2026-12-23",
-      "hasta": "2026-12-31",
-      "cerrado": false,
-      "lunesAViernes": [["08:30", "14:30"]],
-      "sabado": [],
-      "domingo": []
     }
   ],
   "festivosFijos": [
@@ -64,14 +118,17 @@
       { "fecha": "2026-04-27", "nombre": "Festividad Facultad de Filosofía y Letras (UniOvi)", "ambito": "uniovi" },
       { "fecha": "2026-05-26", "nombre": "Martes de Campo · La Balesquida (Oviedo)", "ambito": "oviedo" },
       { "fecha": "2026-11-02", "nombre": "Todos los Santos (traslado autonómico)", "ambito": "asturias" },
-      { "fecha": "2026-11-27", "nombre": "Santa Catalina de Alejandría", "ambito": "Uniovi" },
+      { "fecha": "2026-11-27", "nombre": "Santa Catalina de Alejandría", "ambito": "uniovi" },
       { "fecha": "2026-12-07", "nombre": "Día de la Constitución (traslado autonómico)", "ambito": "asturias" }
     ],
     "2027": [
-      { "fecha": "2027-01-28", "nombre": "Santo Tomás de Aquino (Universidad de Oviedo)", "ambito": "uniovi" },
+      { "fecha": "2027-01-29", "nombre": "Santo Tomás de Aquino (Universidad de Oviedo)", "ambito": "uniovi" },
       { "fecha": "2027-03-25", "nombre": "Jueves Santo", "ambito": "asturias" },
       { "fecha": "2027-03-26", "nombre": "Viernes Santo", "ambito": "nacional" },
-      { "fecha": "2027-05-18", "nombre": "Martes de Campo · La Balesquida (Oviedo)", "ambito": "oviedo" }
+      { "fecha": "2027-04-26", "nombre": "Festividad Facultad de Filosofía y Letras (UniOvi)", "ambito": "uniovi" },
+      { "fecha": "2027-05-18", "nombre": "Martes de Campo · La Balesquida (Oviedo)", "ambito": "oviedo" },
+      { "fecha": "2027-08-16", "nombre": "Asunción de la Virgen (traslado autonómico)", "ambito": "asturias" },
+      { "fecha": "2027-11-26", "nombre": "Santa Catalina de Alejandría (Universidad de Oviedo)", "ambito": "uniovi" }
     ]
   },
   "excepcionesPuntuales": [
@@ -83,6 +140,18 @@
     },
     {
       "fecha": "2026-12-31",
+      "nombre": "Nochevieja",
+      "cerrado": true,
+      "ambito": "biblioteca"
+    },
+    {
+      "fecha": "2027-12-24",
+      "nombre": "Nochebuena",
+      "cerrado": true,
+      "ambito": "biblioteca"
+    },
+    {
+      "fecha": "2027-12-31",
       "nombre": "Nochevieja",
       "cerrado": true,
       "ambito": "biblioteca"
