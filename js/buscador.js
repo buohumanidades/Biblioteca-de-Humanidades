@@ -509,10 +509,12 @@
         }
 
         // PASADA PRINCIPAL PRECISA (sin inflar resultados):
-        // Combina coincidencias cruzadas Autor+Título (p. ej. "fenomenología de Hegel"),
-        // frase exacta en Título y coincidencia exacta de todas las palabras en Autor.
+        // Combina:
+        //   1. Coincidencias cruzadas Autor+Título (p. ej. "fenomenología de Hegel" / "fenomenología Hegel")
+        //   2. Frase exacta o todas las palabras clave como palabras completas en Título (independiente de preposiciones u orden)
+        //   3. Todas las palabras clave como palabras completas en Autor
         const autorTitulo = [];
-        const fraseTitulo = [];
+        const enTitulo = [];
         const todoAutor = [];
         const multiTerm = terms.length >= 2;
         const phraseNeedle = ` ${queryNorm} `;
@@ -525,8 +527,11 @@
                 autorTitulo.push(libro);
                 continue;
             }
-            if (tPad.includes(phraseNeedle)) {
-                fraseTitulo.push(libro);
+            if (
+                tPad.includes(phraseNeedle) ||
+                (terms.length > 0 && terms.every(kw => contienePalabraExacta(tPad, kw)))
+            ) {
+                enTitulo.push(libro);
                 continue;
             }
             if (terms.length > 0 && terms.every(kw => contienePalabraExacta(aPad, kw))) {
@@ -534,18 +539,10 @@
             }
         }
 
-        resultados = autorTitulo.concat(fraseTitulo, todoAutor);
+        resultados = autorTitulo.concat(enTitulo, todoAutor);
 
         // RESPALDOS PROGRESIVOS (solo si la pasada principal no encontró resultados):
-        // R1: Todas las palabras clave como palabras completas en Título (cualquier orden)
-        if (resultados.length === 0 && terms.length > 0) {
-            resultados = librosNormalizados.filter(libro => {
-                const tPad = libro._tPad || (libro._tNorm ? ` ${libro._tNorm} ` : ' ');
-                return terms.every(kw => contienePalabraExacta(tPad, kw));
-            });
-        }
-
-        // R2: Todas las palabras clave al inicio de palabra en Título (plurales/flexiones)
+        // R1: Todas las palabras clave al inicio de palabra en Título (plurales/flexiones)
         if (resultados.length === 0 && terms.length > 0) {
             resultados = librosNormalizados.filter(libro => {
                 const tPad = libro._tPad || (libro._tNorm ? ` ${libro._tNorm} ` : ' ');
